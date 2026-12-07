@@ -3,7 +3,7 @@
 // 입력 시트만 0.3초 동안 키보드 위로 올려 달력 아래쪽에 겹친다. 닫히면 반대로 제자리로 내린다.
 // 시트 시각 칸을 누르는 순간(키보드가 뜨기 전) 지난번 키보드 높이로 미리 올리기 시작해,
 // 키보드가 칸을 가려 브라우저가 화면을 툭 스크롤하는 일(깜빡임)이 없고, 시스템 애니메이션을 꺼 키보드가 바로 떠도 함께 움직인다.
-// 실제 화면 크기가 바뀌면 그 값으로 이어서 맞춘다. 시트가 올라가 있는 동안 브라우저가 창을 스크롤하면 원래 위치로 되돌린다
+// 실제 화면 크기가 바뀌면 그 값으로 이어서 맞춘다. 시트가 올라가 있는 동안은 메인 화면을 고정해 브라우저가 창을 스크롤하지 못하게 한다
 
 const DURATION = 300;
 /** 화면 높이가 이만큼 넘게 줄면 키보드가 열린 것으로 본다 */
@@ -25,8 +25,8 @@ document.body.append(probe);
 
 /** 지금 시트를 올린 만큼(px) */
 let lift = 0;
-/** 시트가 올라가 있는 동안 지킬 창 스크롤 위치 */
-let lockY = 0;
+/** 메인 화면을 고정해 둔 창 스크롤 위치 (고정하지 않았으면 -1) */
+let lockY = -1;
 let anim = 0;
 let guard = 0;
 let revert = 0;
@@ -57,9 +57,21 @@ function syncSize() {
   root.style.setProperty('--app-height', `${Math.max(fullHeight, minHomeHeight())}px`);
 }
 
-/** 브라우저가 창을 스크롤했으면 시트를 올리기 전 위치로 되돌린다 */
-function keepScroll() {
-  if (window.scrollY !== lockY) window.scrollTo(0, lockY);
+/**
+ * 시트를 올리는 동안 메인 화면을 지금 자리에 고정(position: fixed)해 창에 스크롤할 거리를 없앤다.
+ * 그냥 두면 키보드가 열릴 때 브라우저가 입력 칸을 보이게 하려고 창을 스크롤해, 달력이 올라갔다 돌아오는 게 보인다
+ */
+function lock() {
+  if (lockY >= 0) return;
+  lockY = window.scrollY;
+  Object.assign(home.style, { position: 'fixed', top: `${-lockY}px`, left: '0', right: '0' });
+}
+
+function unlock() {
+  if (lockY < 0) return;
+  Object.assign(home.style, { position: '', top: '', left: '', right: '' });
+  window.scrollTo(0, lockY);
+  lockY = -1;
 }
 
 function draw(y) {
@@ -86,8 +98,7 @@ function animate(vh, keyboard) {
   const from = lift;
   cancelAnimationFrame(anim);
   anim = 0;
-  if (from === 0) lockY = window.scrollY;
-  keepScroll();
+  if (keyboard && !home.hidden) lock();
   const to = target(vh, keyboard);
   if (home.hidden || to === from) {
     finish(to);
@@ -97,7 +108,6 @@ function animate(vh, keyboard) {
   const step = (now) => {
     const t = Math.min(1, (now - start) / DURATION);
     const e = t < 0.5 ? 2 * t * t : 1 - ((2 - 2 * t) ** 2) / 2;
-    keepScroll();
     draw(from + (to - from) * e);
     if (t < 1) anim = requestAnimationFrame(step);
     else finish(to);
@@ -114,6 +124,7 @@ function finish(y) {
   cancelAnimationFrame(anim);
   anim = 0;
   draw(y);
+  if (!y) unlock();
 }
 
 function onResize() {
@@ -136,9 +147,6 @@ export function initViewport() {
   fullHeight = window.innerHeight;
   syncSize();
   window.addEventListener('resize', onResize);
-  window.addEventListener('scroll', () => {
-    if (lift || anim) keepScroll();
-  }, { passive: true });
 
   // 시트 칸을 누르면 키보드가 뜨기 전에 미리 올리기 시작한다. 키보드가 끝내 뜨지 않으면(외장 키보드 등) 되돌린다
   document.addEventListener('focusin', (event) => {
