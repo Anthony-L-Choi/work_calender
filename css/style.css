@@ -52,7 +52,7 @@ button { font: inherit; color: inherit; }
 .main { max-width: 480px; margin: 0 auto; padding: 12px 12px calc(12px + var(--inset-bottom)); }
 /* 메인 화면은 상단 바 없이 한 화면에 세로로 쌓고, 달력이 남는 높이를 채운다.
    화면 높이(--app-height)와 아래 여백(--home-inset)은 viewport.js가 키보드가 닫혀 있을 때 값으로 넣어,
-   키보드가 열려도 달력 크기는 그대로 두고 화면만 올려 입력 시트가 키보드 위에 오게 한다 */
+   키보드가 열려도 화면은 그대로 두고 입력 시트만 키보드 위로 올린다 */
 #home:not([hidden]) {
   display: flex; flex-direction: column; min-height: 100vh; min-height: var(--app-height, 100dvh);
   padding-top: calc(10px + var(--inset-top)); padding-bottom: calc(10px + var(--home-inset, var(--inset-bottom)));
@@ -120,14 +120,16 @@ button { font: inherit; color: inherit; }
 .cell.picked { border: 2px solid var(--text); }
 .cell.off { cursor: default; background: var(--bg); opacity: .6; }
 
-/* 입력 시트: 달력 아래에 늘 있는 카드 */
+/* 입력 시트: 달력 아래에 늘 있는 카드. 키보드가 열리면 viewport.js가 이 카드만 키보드 위로 올려 달력 위에 겹친다 */
 .sheet {
+  position: relative; z-index: 1;
   margin-top: 8px;
   padding: 10px 12px;
   border: 1px solid var(--line);
   border-radius: 12px;
   background: var(--card);
 }
+.sheet.lifted { box-shadow: 0 -4px 16px rgba(0, 0, 0, .18); }
 .sheet form[hidden], .sheet-empty[hidden] { display: none; }
 .sheet-empty { margin: 0; color: var(--muted); font-size: 14px; text-align: center; }
 .sheet h3 { margin: 0 0 12px; font-size: 17px; }

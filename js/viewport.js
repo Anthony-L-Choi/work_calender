@@ -1,29 +1,32 @@
-// 키보드가 열리고 닫힐 때 메인 화면을 부드럽게 맞춘다.
-// 달력 높이(--app-height)는 키보드가 닫혀 있을 때 높이로 두고, 키보드가 열리면 화면만 0.3초 동안 올려
-// 입력 시트가 키보드 위에 오게 한다 (달력 윗부분은 그동안 화면 위로 가려진다). 닫히면 반대로 내린다.
-// 시트 시각 칸을 누르는 순간(키보드가 뜨기 전) 지난번 키보드 높이로 미리 움직이기 시작해,
+// 키보드가 열리고 닫힐 때 입력 시트만 부드럽게 옮긴다.
+// 메인 화면 높이(--app-height)와 화면 위치는 키보드가 닫혀 있을 때 그대로 두고, 키보드가 열리면
+// 입력 시트만 0.3초 동안 키보드 위로 올려 달력 아래쪽에 겹친다. 닫히면 반대로 제자리로 내린다.
+// 시트 시각 칸을 누르는 순간(키보드가 뜨기 전) 지난번 키보드 높이로 미리 올리기 시작해,
 // 키보드가 칸을 가려 브라우저가 화면을 툭 스크롤하는 일(깜빡임)이 없고, 시스템 애니메이션을 꺼 키보드가 바로 떠도 함께 움직인다.
-// 실제 화면 크기가 바뀌면 그 값으로 이어서 맞춘다. 움직이는 동안은 창을 맨 위에 두고 메인 화면을 transform으로 옮기고,
-// 끝나면 같은 위치로 실제 스크롤한다 (스크롤할 수 없는 만큼은 transform으로 남긴다)
+// 실제 화면 크기가 바뀌면 그 값으로 이어서 맞춘다. 시트가 올라가 있는 동안 브라우저가 창을 스크롤하면 원래 위치로 되돌린다
 
 const DURATION = 300;
 /** 화면 높이가 이만큼 넘게 줄면 키보드가 열린 것으로 본다 */
 const KEYBOARD_MIN = 120;
 /** 키보드를 아직 본 적이 없을 때 어림하는 키보드 높이 (화면 높이에 대한 비율) */
 const KEYBOARD_GUESS = 0.45;
+/** 올린 시트와 키보드(또는 화면 위 끝) 사이 간격 */
+const GAP = 8;
 const INPUTS = '#sheet input[inputmode="numeric"]';
 
 const root = document.documentElement;
 const home = /** @type {HTMLElement} */ (document.getElementById('home'));
 const calendar = /** @type {HTMLElement} */ (document.getElementById('calendar'));
+const sheet = /** @type {HTMLElement} */ (document.getElementById('sheet'));
 // 내비게이션 바 높이(--inset-bottom)를 재는 보이지 않는 막대
 const probe = document.createElement('div');
 probe.style.cssText = 'position:fixed;left:0;top:0;width:0;height:var(--inset-bottom);visibility:hidden;pointer-events:none';
 document.body.append(probe);
 
-/** 지금 화면 위치(창 스크롤 + transform으로 옮긴 만큼) */
-let drawn = 0;
-let shift = 0;
+/** 지금 시트를 올린 만큼(px) */
+let lift = 0;
+/** 시트가 올라가 있는 동안 지킬 창 스크롤 위치 */
+let lockY = 0;
 let anim = 0;
 let guard = 0;
 let revert = 0;
@@ -44,7 +47,7 @@ function minHomeHeight() {
 }
 
 /**
- * 키보드가 닫혀 있을 때 높이와 아래 여백을 정한다. 키보드가 열려도 이 값을 그대로 둬 달력이 줄거나 튀지 않게 한다
+ * 키보드가 닫혀 있을 때 높이와 아래 여백을 정한다. 키보드가 열려도 이 값을 그대로 둬 화면이 줄거나 튀지 않게 한다
  * (키보드가 열리면 내비게이션 바 여백이 0이 된다)
  */
 function syncSize() {
@@ -54,51 +57,53 @@ function syncSize() {
   root.style.setProperty('--app-height', `${Math.max(fullHeight, minHomeHeight())}px`);
 }
 
+/** 브라우저가 창을 스크롤했으면 시트를 올리기 전 위치로 되돌린다 */
+function keepScroll() {
+  if (window.scrollY !== lockY) window.scrollTo(0, lockY);
+}
+
 function draw(y) {
-  drawn = y;
-  shift = y - window.scrollY;
-  home.style.transform = shift ? `translateY(${-shift}px)` : '';
+  lift = y;
+  sheet.style.transform = y ? `translateY(${-y}px)` : '';
+  sheet.classList.toggle('lifted', y > 0);
 }
 
 /**
- * 보이는 높이가 vh일 때 맞출 화면 위치.
- * 키보드가 열려 시트 칸에 입력 중이면 메인 화면 아래쪽(시트 전체, 저장 버튼까지)이 키보드 위에 오게 한다
+ * 보이는 높이가 vh일 때 시트를 올릴 만큼.
+ * 키보드가 열려 시트 칸에 입력 중이면 시트 아래 끝을 키보드 바로 위에 두되, 화면이 아주 낮으면 입력 칸이 위로 잘리지 않게 한다
  * @param {number} vh @param {boolean} keyboard
  */
 function target(vh, keyboard) {
-  const maxY = Math.max(0, home.offsetHeight - vh);
   const el = document.activeElement;
-  if (!keyboard || !el || !isInput(el)) return Math.min(drawn, maxY);
-  // 화면이 아주 낮으면 입력 칸이 위로 잘리지 않게 한다
-  const top = el.getBoundingClientRect().top + window.scrollY + shift;
-  return Math.min(maxY, Math.max(0, top - 8));
+  if (!keyboard || !el || !isInput(el)) return 0;
+  const bottom = sheet.getBoundingClientRect().bottom + lift;
+  const top = el.getBoundingClientRect().top + lift;
+  return Math.max(0, Math.min(bottom - (vh - GAP), top - GAP));
 }
 
-/** 지금 위치에서 (보이는 높이 vh에 맞춘) 목표 위치로 0.3초 동안 옮긴다. 움직이는 중이면 그 자리에서 이어 간다 */
+/** 지금 높이에서 (보이는 높이 vh에 맞춘) 목표 높이로 0.3초 동안 옮긴다. 움직이는 중이면 그 자리에서 이어 간다 */
 function animate(vh, keyboard) {
-  const from = drawn;
+  const from = lift;
   cancelAnimationFrame(anim);
   anim = 0;
+  if (from === 0) lockY = window.scrollY;
+  keepScroll();
   const to = target(vh, keyboard);
-  if (home.hidden) {
+  if (home.hidden || to === from) {
     finish(to);
     return;
   }
-  // 첫 프레임은 바뀌기 전 모습 그대로 그린다
-  window.scrollTo(0, 0);
-  draw(from);
   const start = performance.now();
   const step = (now) => {
     const t = Math.min(1, (now - start) / DURATION);
     const e = t < 0.5 ? 2 * t * t : 1 - ((2 - 2 * t) ** 2) / 2;
-    // 브라우저가 창을 스크롤해도 맨 위로 되돌려 이 애니메이션만 화면을 옮기게 한다
-    if (window.scrollY !== 0) window.scrollTo(0, 0);
+    keepScroll();
     draw(from + (to - from) * e);
     if (t < 1) anim = requestAnimationFrame(step);
     else finish(to);
   };
   anim = requestAnimationFrame(step);
-  // 화면이 가려져 프레임이 멈춰도 끝 위치로 맞춘다
+  // 화면이 가려져 프레임이 멈춰도 끝 높이로 맞춘다
   clearTimeout(guard);
   guard = window.setTimeout(() => {
     if (anim) finish(to);
@@ -108,8 +113,6 @@ function animate(vh, keyboard) {
 function finish(y) {
   cancelAnimationFrame(anim);
   anim = 0;
-  home.style.transform = '';
-  window.scrollTo(0, y);
   draw(y);
 }
 
@@ -132,10 +135,9 @@ export function initViewport() {
   fullWidth = window.innerWidth;
   fullHeight = window.innerHeight;
   syncSize();
-  finish(window.scrollY);
   window.addEventListener('resize', onResize);
   window.addEventListener('scroll', () => {
-    if (!anim) drawn = window.scrollY + shift;
+    if (lift || anim) keepScroll();
   }, { passive: true });
 
   // 시트 칸을 누르면 키보드가 뜨기 전에 미리 올리기 시작한다. 키보드가 끝내 뜨지 않으면(외장 키보드 등) 되돌린다
