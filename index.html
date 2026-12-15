@@ -45,14 +45,16 @@
         <button type="button" class="icon-btn" id="settings-open" aria-label="설정" title="설정">⚙</button>
       </div>
       <p class="summary-days" id="sum-days"></p>
-      <dl class="summary-grid">
-        <div><dt>현재</dt><dd id="sum-current"></dd></div>
-        <div><dt>예상</dt><dd id="sum-overtime"></dd></div>
-        <div><dt>남은 근무일</dt><dd id="sum-remaining"></dd></div>
-        <div><dt>남은 입력일</dt><dd id="sum-open"></dd></div>
-        <div><dt id="sum-average-label">하루 평균</dt><dd id="sum-average"></dd></div>
-      </dl>
+      <!-- 칸을 누르면 그 값의 설명 말풍선(#tip, 토글팁)이 칸 아래에 뜬다 (js/tips.js) -->
+      <div class="summary-grid">
+        <button type="button" class="stat" data-tip="current" popovertarget="tip" aria-expanded="false"><span class="stat-label">어제까지</span><span class="stat-value" id="sum-current"></span></button>
+        <button type="button" class="stat" data-tip="overtime" popovertarget="tip" aria-expanded="false"><span class="stat-label">예상</span><span class="stat-value" id="sum-overtime"></span></button>
+        <button type="button" class="stat" data-tip="remaining" popovertarget="tip" aria-expanded="false"><span class="stat-label">남은 근무일</span><span class="stat-value" id="sum-remaining"></span></button>
+        <button type="button" class="stat" data-tip="open" popovertarget="tip" aria-expanded="false"><span class="stat-label">미입력일</span><span class="stat-value" id="sum-open"></span></button>
+        <button type="button" class="stat" data-tip="average" popovertarget="tip" aria-expanded="false"><span class="stat-label">미입력일 평균</span><span class="stat-value" id="sum-average"></span></button>
+      </div>
     </section>
+    <div class="tip" id="tip" popover></div>
 
     <div class="weekdays" aria-hidden="true">
       <span class="sun">일</span><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span class="sat">토</span>

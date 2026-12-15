@@ -71,17 +71,40 @@ button { font: inherit; color: inherit; }
 .summary-head h2 { margin: 0; font-size: 17px; white-space: nowrap; }
 .summary-days { margin: 0 0 6px; color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .summary-head .icon-btn { padding: 2px 8px; font-size: 16px; }
-/* 4칸 한 줄: 현재(어제까지)·예상(이번 달 전체) 초과, 하루 평균·남은 근무일(앞으로) */
+/* 5칸 한 줄: 어제까지·예상 초과, 남은 근무일·미입력일·미입력일 평균. 칸 전체가 토글팁 버튼이다 (누르는 영역 44px 이상) */
 .summary-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 2px; margin: 0; text-align: center; }
-.summary-grid dt { color: var(--muted); font-size: 11px; letter-spacing: -0.04em; white-space: nowrap; }
+.stat {
+  display: flex; flex-direction: column; justify-content: flex-end; align-items: center; min-width: 0; min-height: 44px;
+  padding: 2px 0; border: 0; border-radius: 8px; background: none; color: var(--text); font: inherit; cursor: pointer;
+}
+.stat[aria-expanded="true"] { background: var(--primary-soft); }
+/* 이름표의 점선 밑줄 = 누르면 설명이 나온다는 표시 (어포던스) */
+.stat-label {
+  color: var(--muted); font-size: 11px; letter-spacing: -0.04em; white-space: nowrap;
+  text-decoration: underline dotted; text-underline-offset: 3px;
+}
 /* 아주 좁은 화면(320px 등)에서는 5칸 이름표가 붙지 않게 단어 단위로 두 줄로 나눈다 */
 @media (max-width: 340px) {
-  .summary-grid > div { display: flex; flex-direction: column; justify-content: flex-end; }
-  .summary-grid dt { white-space: normal; word-break: keep-all; line-height: 1.2; }
+  .stat-label { white-space: normal; word-break: keep-all; line-height: 1.2; }
 }
-.summary-grid dd { margin: 1px 0 0; font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; }
-.summary-grid dd.plus { color: var(--blue); }
-.summary-grid dd.minus { color: var(--red); }
+.stat-value { margin-top: 1px; font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.stat-value.plus { color: var(--blue); }
+.stat-value.minus { color: var(--red); }
+
+/* 토글팁 말풍선: 위치는 js/tips.js가 칸 아래로 정하고, 꼬리(캐럿)는 --caret-x로 칸 가운데를 가리킨다 */
+.tip {
+  inset: auto; margin: 0; width: min(280px, calc(100vw - 16px)); padding: 10px 12px; overflow: visible;
+  border: 1px solid var(--line); border-radius: 10px; background: var(--card); color: var(--text);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25); word-break: keep-all;
+}
+.tip::before {
+  content: ''; position: absolute; top: -6px; left: calc(var(--caret-x, 50%) - 6px); width: 10px; height: 10px;
+  background: var(--card); border-left: 1px solid var(--line); border-top: 1px solid var(--line); transform: rotate(45deg);
+}
+.tip p { margin: 0; }
+.tip-title { font-size: 13px; font-weight: 700; }
+.tip .tip-body { margin-top: 4px; font-size: 14px; font-variant-numeric: tabular-nums; }
+.tip .tip-note { margin-top: 6px; font-size: 12px; color: var(--muted); }
 
 /* 달력 */
 .weekdays, .calendar { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; }
