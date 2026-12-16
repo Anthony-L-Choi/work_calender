@@ -80,14 +80,15 @@ button { font: inherit; color: inherit; }
 .stat[aria-expanded="true"] { background: var(--primary-soft); }
 /* 이름표의 점선 밑줄 = 누르면 설명이 나온다는 표시 (어포던스) */
 .stat-label {
-  color: var(--muted); font-size: 11px; letter-spacing: -0.04em; white-space: nowrap;
+  color: var(--muted); font-size: 11px; letter-spacing: -0.04em; white-space: nowrap; line-height: 15px;
   text-decoration: underline dotted; text-underline-offset: 3px;
 }
 /* 아주 좁은 화면(320px 등)에서는 5칸 이름표가 붙지 않게 단어 단위로 두 줄로 나눈다 */
 @media (max-width: 340px) {
   .stat-label { white-space: normal; word-break: keep-all; line-height: 1.2; }
 }
-.stat-value { margin-top: 1px; font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; }
+/* 줄 높이를 숫자로 고정: line-height normal이면 글꼴(− 기호·한글의 대체 글꼴)에 따라 줄이 커져 칸마다 위치가 흔들린다 */
+.stat-value { margin-top: 1px; font-size: 16px; line-height: 20px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .stat-value.plus { color: var(--blue); }
 .stat-value.minus { color: var(--red); }
 
