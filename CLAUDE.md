@@ -12,6 +12,7 @@
 - `npm run backlog -- show <id>` — 작업 하나의 모든 필드(summary, note, where 등)를 출력한다.
 - `npm run backlog -- set <id> <status>` — 작업 상태를 바꿔 저장하고, enums에 없는 상태는 거부한다.
 - `npm run backlog -- edit <id> <field> <value>` — title·summary·where·note·doc·priority·category·deps(쉼표 구분) 중 하나를 바꾸고, 검증에 실패하면 저장하지 않는다.
+- `npm run backlog -- add <field>=<value> ...` — 새 작업을 todo로 추가한다 (title·summary·where·note 필수, id는 자동).
 - `npm run backlog -- validate` — 백로그가 올바르면 `VALID`, 아니면 문제 목록을 출력한다.
 
 ## 구조
@@ -35,7 +36,7 @@
 
 ## 항상 지킬 것
 
-- backlog.json은 Read/Edit/Write나 셸로 직접 열거나 고치지 않고 `tools/backlog.mjs`의 list/show/set/edit/validate로만 다룬다.
+- backlog.json은 Read/Edit/Write나 셸로 직접 열거나 고치지 않고 `tools/backlog.mjs`의 list/show/set/edit/add/validate로만 다룬다.
 - 작업을 시작하면 `set <id> in_progress`, 끝나면 summary 조건을 브라우저에서 확인한 뒤 `set <id> done`으로 바꾼다.
 - 외부 DB나 서버를 붙이지 않는다. 데이터는 `localStorage`의 `workcal.v1` 키에만 저장한다.
 - 저장 데이터의 필드 이름은 SPEC.md §4(`date`, `start`, `end`, `excludeMinutes`, `leave`, `updatedAt`)와 정확히 같아야 한다.

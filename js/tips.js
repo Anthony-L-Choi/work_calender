@@ -3,7 +3,7 @@
 import { formatMinutes, formatSignedMinutes } from './date.js';
 
 const tip = /** @type {HTMLElement} */ (document.getElementById('tip'));
-const buttons = /** @type {HTMLButtonElement[]} */ ([...document.querySelectorAll('.stat[data-tip]')]);
+const buttons = /** @type {HTMLButtonElement[]} */ ([...document.querySelectorAll('.stat')]);
 const MARGIN = 8;
 
 /** @type {Record<string, any>|null} 마지막으로 그린 월 요약 (monthSummary 결과) */
@@ -33,19 +33,50 @@ export function tipContent(key, s) {
       return {
         title: '예상',
         body: `채운 ${formatMinutes(s.filledMinutes)} − 필수 ${formatMinutes(s.requiredMinutes)} = ${signed(s.overtimeMinutes)}`,
-        note: '남은 날도 지금 기록(입력 안 한 날은 기본 8:00)대로 일한다고 보고 이번 달 전체를 계산해요.',
+        note: '남은 날도 지금 기록(입력 안 한 날은 기본 8:00)대로 일한다고 보고 그 달 전체를 계산해요.',
       };
     case 'remaining':
       return {
         title: '남은 근무일',
-        body: `오늘부터 말일까지 일할 근무일이 ${s.remainingDays}일 남았어요.`,
+        body: `${s.phase === 'future' ? '이 달에' : '오늘부터 말일까지'} 일할 근무일이 ${s.remainingDays}일 ${s.phase === 'future' ? '있어요' : '남았어요'}.`,
         note: '주말·휴일·연차·D-Day는 빼요.',
       };
     case 'open':
       return {
         title: '미입력일',
         body: `남은 근무일 ${s.remainingDays}일 중 아직 기본값(08:00~17:00) 그대로인 날이 ${s.openDays}일이에요.`,
-        note: '시각을 고쳐 저장한 날은 미입력일에서 빠지고, 하루 평균은 미입력일에만 나눠요.',
+        note: '달력에 점선으로 보이는 날이에요. 시각을 고쳐 저장하면 빠지고, 하루 평균은 미입력일에만 나눠요.',
+      };
+    case 'final':
+      return {
+        title: '최종 초과',
+        body: `채운 ${formatMinutes(s.filledMinutes)} − 필수 ${formatMinutes(s.requiredMinutes)} = ${signed(s.overtimeMinutes)}`,
+        note: '입력하지 않은 날은 기본 8:00으로 계산해요. D-Day는 근무 0이고 필수 시간은 줄지 않아요.',
+      };
+    case 'filled':
+      return {
+        title: '채운 시간',
+        body: `근무일 ${s.businessDays}일의 근무시간을 모두 더하면 ${formatMinutes(s.filledMinutes)}`,
+        note: '달력의 점선 칸은 입력하지 않아 기본값(08:00~17:00)으로 계산한 날이에요.',
+      };
+    case 'business':
+      return {
+        title: '근무일',
+        body: `월~금 중 휴일을 뺀 날이 ${s.businessDays}일이에요.`,
+        note: '연차와 D-Day도 근무일에 들어가요.',
+      };
+    case 'annual':
+      return {
+        title: '연차',
+        body: s.annualDays === 0 ? '이 달에는 연차가 없어요.'
+          : `연차 ${s.annualDays}일로 필수 시간이 ${formatMinutes(s.leaveMinutes)} 줄었어요.`,
+        note: '연차 하루마다 필수 시간이 8:00 줄어요.',
+      };
+    case 'entered':
+      return {
+        title: '입력한 날',
+        body: `근무일 ${s.businessDays}일 중 직접 입력한 날이 ${s.enteredDays}일이에요.`,
+        note: '나머지는 기본값(08:00~17:00, D-Day는 0)으로 계산했고 달력에 점선으로 보여요.',
       };
     default: {
       const fixed = s.filledMinutes - s.openMinutes;

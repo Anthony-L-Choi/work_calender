@@ -48,10 +48,10 @@ function minHomeHeight() {
 
 /**
  * 키보드가 닫혀 있을 때 높이와 아래 여백을 정한다. 키보드가 열려도 이 값을 그대로 둬 화면이 줄거나 튀지 않게 한다
- * (키보드가 열리면 내비게이션 바 여백이 0이 된다)
+ * (키보드가 열리면 내비게이션 바 여백이 0이 된다). 달을 옮겨 달력의 주 수가 바뀌었을 때도 부른다
  */
-function syncSize() {
-  if (keyboardOpen()) return;
+export function syncSize() {
+  if (!fullHeight || keyboardOpen()) return;
   navInset = Math.max(navInset, probe.offsetHeight);
   root.style.setProperty('--home-inset', `${navInset}px`);
   root.style.setProperty('--app-height', `${Math.max(fullHeight, minHomeHeight())}px`);

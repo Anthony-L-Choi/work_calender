@@ -1,0 +1,60 @@
+/* 월 제목 줄: ◀ 월 제목(누르면 달 고르기) ▶ … 오늘 ⚙ */
+.month-head { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 2px; }
+.month-head h2 { min-width: 0; }
+.month-nav {
+  flex: none; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 8px; background: none; cursor: pointer;
+  display: grid; place-items: center;
+}
+.month-nav:disabled { opacity: .3; cursor: default; }
+.month-nav svg, .month-pick svg { fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.month-pick {
+  display: flex; flex-direction: column; align-items: flex-start; max-width: 100%; min-height: 36px; padding: 0 2px;
+  border: 0; background: none; cursor: pointer; text-align: left;
+}
+.month-pick .title { font-size: 17px; font-weight: 700; line-height: 21px; white-space: nowrap; }
+.month-pick .title svg { margin-left: 3px; vertical-align: 1px; }
+.month-pick .fiscal {
+  max-width: 100%; overflow: hidden; text-overflow: ellipsis;
+  color: var(--muted); font-size: 11px; font-weight: 400; line-height: 14px; letter-spacing: -0.02em; white-space: nowrap;
+}
+.today-btn {
+  flex: none; height: 32px; padding: 0 12px; border: 0; border-radius: 16px;
+  background: var(--primary-soft); color: var(--text); font-size: 13px; font-weight: 600; cursor: pointer;
+}
+.today-btn[hidden] { display: none; }
+
+/* 달력을 옆으로 쓸어 달을 넘긴다. 위아래 스크롤은 브라우저에 맡긴다 */
+.calendar { touch-action: pan-y; }
+/* 입력하지 않아 기본값으로 계산하는 날: 점선 테두리와 회색 숫자 */
+.cell.default:not(.today, .picked) { border-style: dashed; border-color: var(--dash); }
+.cell.default .work.even { color: var(--muted); }
+
+/* 아래에서 올라온 창 (달 고르기, 연차 계산 과정) */
+.bottom-dialog {
+  width: 100%; max-width: 480px; max-height: 92vh; margin: auto auto 0; padding: 0; overflow: auto;
+  border: 0; border-radius: 16px 16px 0 0; background: var(--card); color: var(--text);
+}
+.bottom-dialog::backdrop { background: rgba(0, 0, 0, .5); }
+.dialog-body { padding: 14px 14px calc(14px + var(--inset-bottom)); display: flex; flex-direction: column; gap: 14px; }
+.dialog-head { display: flex; align-items: center; gap: 8px; }
+.dialog-head h2 { flex: 1; margin: 0; font-size: 17px; }
+.dialog-head .icon-btn { height: 36px; }
+.dialog-note { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.5; word-break: keep-all; }
+/* 달 고르기: 3년 × 12달 */
+#month-years { display: flex; flex-direction: column; gap: 14px; }
+.year-head { display: flex; align-items: baseline; gap: 8px; margin-bottom: 6px; }
+.year-head h3 { margin: 0; font-size: 14px; }
+.year-period { flex: 1; color: var(--muted); font-size: 12px; }
+.year-total { font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.year-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; }
+.month-cell {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-width: 0; height: 48px; padding: 0;
+  border: 1px solid var(--line); border-radius: 8px; background: var(--bg); cursor: pointer;
+}
+.month-cell.now { background: var(--primary-soft); border-color: var(--primary); }
+.month-cell.viewing { border: 2px solid var(--text); }
+.month-name { font-size: 13px; font-weight: 600; line-height: 17px; }
+.month-value { font-size: 11px; font-weight: 600; line-height: 14px; font-variant-numeric: tabular-nums; }
+.month-value.none { color: var(--muted); font-weight: 400; }
+.month-value.plus, .year-total.plus { color: var(--blue); }
+.month-value.minus, .year-total.minus { color: var(--red); }

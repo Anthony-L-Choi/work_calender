@@ -41,6 +41,21 @@ export function addMonths(year, month, delta) {
   return { year: Math.floor(index / 12), month: (index % 12) + 1 };
 }
 
+/** @typedef {{year: number, month: number}} YearMonth */
+
+/** 달의 앞뒤를 견주는 수. @param {YearMonth} m */
+export const monthIndex = (m) => m.year * 12 + m.month - 1;
+
+/** 연도는 3월에 시작해 다음 해 2월에 끝난다 (2027년 1월 → 2026년도) */
+export const fiscalYear = (year, month) => (month >= 3 ? year : year - 1);
+
+/** 볼 수 있는 달: 오늘이 속한 연도와 앞뒤 1년 (3월~2월, 36달) */
+export function viewRange(today) {
+  const { year, month } = parseKey(today);
+  const fy = fiscalYear(year, month);
+  return { min: { year: fy - 1, month: 3 }, max: { year: fy + 2, month: 2 } };
+}
+
 /** 'HH:MM'(00:00~23:59) → 자정부터의 분. 형식이 아니면 null */
 export function timeToMinutes(text) {
   const m = /^(\d{2}):(\d{2})$/.exec(text ?? '');

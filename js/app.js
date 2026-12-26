@@ -1,75 +1,84 @@
-// 메인 화면: 요약 카드, 이번 달 달력, 달력 아래 입력 시트 (항상 오늘이 속한 달만 보여준다)
-import { formatMinutes, formatSignedMinutes, monthKeys, parseKey, todayKey, weekdayOf } from './date.js';
+// 메인 화면: 요약 카드, 한 달 달력, 달력 아래 입력 시트. 처음엔 이번 달을 보여주고 앞뒤 1년까지 옮길 수 있다
+import { fiscalYear, formatMinutes, monthIndex, monthKeys, parseKey, todayKey, weekdayOf } from './date.js';
 import { BUILTIN_HOLIDAYS } from './holidays.js';
-import { DDAY_RECORD, dDayKey, dayTone, defaultTimes, holidayMap, isBusinessDay, monthSummary, recordMinutes, LEAVE_LABELS } from './calc.js';
-import { fillMissingRecords, loadData } from './store.js';
-import { openSheet, showSheetMessage } from './sheet.js';
+import {
+  LEAVE_LABELS, dDayKey, dayTone, holidayMap, isBusinessDay, isDefaultRecord, monthRecords, monthSummary, recordMinutes,
+} from './calc.js';
+import { loadData } from './store.js';
+import { leaveSheet, openSheet, showSheetMessage } from './sheet.js';
 import { openSettings } from './settings.js';
 import { onOpenDate, pushWidget } from './widget.js';
-import { initViewport } from './viewport.js';
-import { initTips, updateTips } from './tips.js';
+import { initViewport, syncSize } from './viewport.js';
+import { initTips } from './tips.js';
+import { renderSummary } from './summary.js';
+import { inRange, initMonths, renderMonthHead } from './months.js';
+import { initLeave, renderLeaveLine } from './leave-view.js';
 
 const $ = (id) => document.getElementById(id);
 
-/** 보여줄 연·월 = 오늘이 속한 달. 앱을 켜 둔 채 달이 바뀌어도 다음 그리기 때 따라간다 */
-let view = parseKey(todayKey());
+/** @typedef {import('./date.js').YearMonth} YearMonth */
+
+/** 다른 달을 보는 중이면 그 달. null이면 이번 달이고, 앱을 켜 둔 채 달이 바뀌어도 다음 그리기 때 따라간다 */
+let moved = /** @type {YearMonth|null} */ (null);
 /** 달력 아래 시트에 띄운 날짜. 달력에서 그 칸에 진한 테두리를 그린다 */
 let selected = /** @type {string|null} */ (null);
 
-/** 이번 달(오늘이 속한 달) 근무일 중 기록이 없는 날을 기본 근무 시각으로, D-Day는 D-Day 기록으로 저장한다 */
-function fillThisMonth() {
-  const data = loadData();
-  const holidays = holidayMap(BUILTIN_HOLIDAYS, data.customHolidays);
+/** @returns {YearMonth} */
+function thisMonth() {
   const { year, month } = parseKey(todayKey());
-  const dday = dDayKey(year, month, holidays);
-  const days = monthKeys(year, month).filter((key) => isBusinessDay(key, holidays) && key !== dday);
-  fillMissingRecords(days, defaultTimes());
-  if (dday) fillMissingRecords([dday], DDAY_RECORD);
+  return { year, month };
 }
+
+const loadHolidays = () => holidayMap(BUILTIN_HOLIDAYS, loadData().customHolidays);
 
 function render() {
-  view = parseKey(todayKey());
-  fillThisMonth();
-  const data = loadData();
-  const holidays = holidayMap(BUILTIN_HOLIDAYS, data.customHolidays);
   const today = todayKey();
-  renderSummary(monthSummary({ ...view, records: data.records, holidays, today }));
-  renderCalendar(data.records, holidays, today);
-  // 설정에서 휴일을 더해 띄운 날짜가 휴일이 되면 오늘로 돌아간다
-  if (selected && !isBusinessDay(selected, holidays)) selectToday();
+  const now = thisMonth();
+  // 3월이 되어 볼 수 있는 범위가 밀렸으면 이번 달로 돌아간다
+  if (moved && !inRange(moved, today)) moved = null;
+  const view = moved ?? now;
+  const saved = loadData().records;
+  const holidays = loadHolidays();
+  // 기록이 없는 근무일은 기본 8:00(D-Day는 D-Day)으로 채워 계산한다. 저장하지는 않는다
+  const records = monthRecords(view.year, view.month, saved, holidays);
+  renderMonthHead(view, now);
+  renderSummary(monthSummary({ ...view, records, holidays, today }));
+  renderLeaveLine(fiscalYear(view.year, view.month));
+  renderCalendar(view, records, holidays, today);
+  syncSize();
+  // 설정에서 휴일을 더해 띄운 날짜가 휴일이 되면 다시 고른다
+  if (selected && !isBusinessDay(selected, holidays)) selectFirst();
   else markSelected(selected);
-  pushWidget({ ...view, records: data.records, holidays, today });
+  // 위젯은 늘 이번 달만 보인다
+  pushWidget({ ...now, records: monthRecords(now.year, now.month, saved, holidays), holidays, today });
 }
 
-function renderSummary(s) {
-  $('month-title').textContent = `${view.year}년 ${view.month}월`;
-  $('sum-days').textContent = `필수 ${formatMinutes(s.requiredMinutes)} · 근무 ${s.businessDays}일`
-    + (s.annualDays > 0 ? ` (연차 ${s.annualDays}일 −${formatMinutes(s.leaveMinutes)})` : '');
-  showSigned($('sum-current'), s.currentOvertimeMinutes);
-  showSigned($('sum-overtime'), s.overtimeMinutes);
-  // 하루 평균(이름표 `미입력일 평균`)은 미입력일에만 나눈다. 미입력일이 없으면 —
-  $('sum-average').textContent = s.dailyAverage === null ? '—' : formatMinutes(s.dailyAverage);
-  $('sum-remaining').textContent = `${s.remainingDays}일`;
-  // 미입력일: 남은 근무일 중 수정 안 한 날. 하루 평균은 이 날들에만 나눈다
-  $('sum-open').textContent = `${s.openDays}일`;
-  updateTips(s);
+/** 그 달로 옮겨 다시 그리고 then을 한다. 저장하지 않은 변경이 있으면 시트가 먼저 묻는다 */
+function goMonth(target, then = selectFirst) {
+  leaveSheet(() => {
+    moved = monthIndex(target) === monthIndex(thisMonth()) ? null : { year: target.year, month: target.month };
+    render();
+    then();
+  });
 }
 
-/**
- * 초과 근무: 양수는 +파랑, 음수는 −빨강, 0은 기본색, 값이 없으면(지난 근무일 없음) —
- * @param {HTMLElement} el
- * @param {number|null} minutes
- */
-function showSigned(el, minutes) {
-  el.textContent = minutes === null ? '—' : formatSignedMinutes(minutes);
-  el.classList.toggle('plus', minutes !== null && minutes > 0);
-  el.classList.toggle('minus', minutes !== null && minutes < 0);
+/** 달을 열 때 처음 띄울 날: 이번 달은 오늘, 다른 달은 첫 근무일 */
+function selectFirst() {
+  if (!moved) {
+    selectToday();
+    return;
+  }
+  const holidays = loadHolidays();
+  const first = monthKeys(moved.year, moved.month).find((key) => isBusinessDay(key, holidays));
+  if (first) select(first);
 }
 
-function renderCalendar(records, holidays, today) {
+/** @param {YearMonth} view */
+function renderCalendar(view, records, holidays, today) {
   const grid = $('calendar');
   grid.replaceChildren();
   const keys = monthKeys(view.year, view.month);
+  const dday = dDayKey(view.year, view.month, holidays);
 
   for (let i = 0; i < weekdayOf(keys[0]); i += 1) {
     grid.append(Object.assign(document.createElement('span'), { className: 'cell empty' }));
@@ -89,6 +98,7 @@ function renderCalendar(records, holidays, today) {
     if (wd === 6) cell.classList.add('sat');
     if (holidayName) cell.classList.add('holiday');
     if (key === today) cell.classList.add('today');
+    if (businessDay && isDefaultRecord(record, key === dday)) cell.classList.add('default');
 
     const lines = [[ 'day', String(parseKey(key).day) ]];
     if (holidayName) lines.push(['name', holidayName]);
@@ -115,7 +125,7 @@ function renderCalendar(records, holidays, today) {
 
 /** 시트에 그 근무일을 띄운다. 실제로 바뀌면(저장 안 한 변경을 묻는 동안은 아직) 칸 테두리를 옮긴다 */
 function select(key) {
-  const holidays = holidayMap(BUILTIN_HOLIDAYS, loadData().customHolidays);
+  const holidays = loadHolidays();
   const { year, month } = parseKey(key);
   openSheet(key, {
     holidayName: holidays.get(key), isDDay: key === dDayKey(year, month, holidays), onChange: render, onShow: markSelected,
@@ -133,7 +143,7 @@ function markSelected(key) {
 /** 처음엔 오늘을 띄운다. 오늘이 주말·휴일이면 입력 칸 대신 안내를 보인다 */
 function selectToday() {
   const today = todayKey();
-  if (isBusinessDay(today, holidayMap(BUILTIN_HOLIDAYS, loadData().customHolidays))) {
+  if (isBusinessDay(today, loadHolidays())) {
     select(today);
     return;
   }
@@ -145,9 +155,14 @@ function selectToday() {
 // 위젯에서 날짜를 누르면 시트에 그날을 띄운다 (화면이 작아 시트가 가려 있으면 보이게 내린다) (주말·휴일은 앱 달력처럼 열지 않는다)
 onOpenDate((date) => {
   render();
-  if (!isBusinessDay(date, holidayMap(BUILTIN_HOLIDAYS, loadData().customHolidays))) return;
-  select(date);
-  $('sheet').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  if (!isBusinessDay(date, loadHolidays())) return;
+  const open = () => {
+    select(date);
+    $('sheet').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  };
+  // 다른 달을 보던 중이면 누른 날짜의 달로 먼저 옮긴다
+  if (monthIndex(parseKey(date)) === monthIndex(moved ?? thisMonth())) open();
+  else goMonth(parseKey(date), open);
 });
 
 $('settings-open').addEventListener('click', () => openSettings({ onChange: render }));
@@ -159,6 +174,8 @@ if ('serviceWorker' in navigator && !('Capacitor' in window)) {
   });
 }
 
+initMonths({ onMove: goMonth });
+initLeave({ onChange: render });
 render();
 selectToday();
 initViewport();

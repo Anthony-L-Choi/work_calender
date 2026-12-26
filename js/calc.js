@@ -94,6 +94,30 @@ export function isUntouched(record) {
     && (record.excludeMinutes ?? 0) === d.excludeMinutes;
 }
 
+/** 직접 입력하지 않은 날: 기본 기록 그대로이거나, D-Day 날짜에 D-Day인 날 */
+export function isDefaultRecord(record, isDDay) {
+  return isUntouched(record) || (isDDay && record?.leave === 'dday');
+}
+
+/**
+ * 그 달의 기록. 기록이 없는 근무일은 기본 기록(D-Day 날짜는 D-Day)으로 채운다. 저장하지는 않는다
+ * @param {number} year @param {number} month
+ * @param {Record<string, any>} records 저장된 기록
+ * @param {Map<string, string>} holidays
+ * @returns {Record<string, any>}
+ */
+export function monthRecords(year, month, records, holidays) {
+  const dday = dDayKey(year, month, holidays);
+  const times = { ...defaultTimes(), leave: null };
+  /** @type {Record<string, any>} */
+  const filled = {};
+  for (const key of monthKeys(year, month)) {
+    if (records[key]) filled[key] = records[key];
+    else if (isBusinessDay(key, holidays)) filled[key] = key === dday ? DDAY_RECORD : times;
+  }
+  return filled;
+}
+
 /** 하루 근무시간을 8h와 비교: 많으면 over, 적으면 under, 같으면 even (달력·위젯 글자색) */
 export function dayTone(minutes) {
   return minutes > DAY_MINUTES ? 'over' : minutes < DAY_MINUTES ? 'under' : 'even';
@@ -105,7 +129,8 @@ export function weeklyCapMinutes(daysInMonth) {
 }
 
 /**
- * 한 달 요약
+ * 한 달 요약. records는 빈 날을 채운 기록(monthRecords)이다.
+ * phase는 오늘과 견준 그 달: 지난달 past, 이번 달 now, 앞으로 올 달 future
  * @param {{year: number, month: number, records: Record<string, any>, holidays: Map<string,string>, today: string}} p
  */
 export function monthSummary({ year, month, records, holidays, today }) {
@@ -116,15 +141,20 @@ export function monthSummary({ year, month, records, holidays, today }) {
   // 오늘부터 수정 안 한(기본 기록 그대로인) 근무일: 하루 평균을 나눌 날
   let openDays = 0;
   let openMinutes = 0;
+  // 직접 입력한(기본값이 아닌) 근무일
+  let enteredDays = 0;
+  const keys = monthKeys(year, month);
+  const dday = dDayKey(year, month, holidays);
   /** @type {string[]} 연차가 아닌 근무일 (현재 초과의 그날 몫을 나눌 날) */
   const workKeys = [];
 
-  for (const key of monthKeys(year, month)) {
+  for (const key of keys) {
     // 주말·휴일은 입력할 수 없으므로, 남아 있는 옛 기록도 계산에서 뺀다
     if (!isBusinessDay(key, holidays)) continue;
     const record = records[key];
     filledMinutes += recordMinutes(record);
     businessDays += 1;
+    if (!isDefaultRecord(record, key === dday)) enteredDays += 1;
     if (record?.leave === 'annual') annualDays += 1;
     else workKeys.push(key);
     // 남은 근무일: 오늘 포함 이후 근무일. 연차·D-Day는 일하지 않으므로 뺀다
@@ -139,7 +169,7 @@ export function monthSummary({ year, month, records, holidays, today }) {
 
   // 필수 = min(근무일 × 8h, 40h ÷ 7 × 월 일수(분 올림)) − 연차일수 × 8h
   const leaveMinutes = annualDays * DAY_MINUTES;
-  const baseMinutes = Math.min(businessDays * DAY_MINUTES, weeklyCapMinutes(monthKeys(year, month).length));
+  const baseMinutes = Math.min(businessDays * DAY_MINUTES, weeklyCapMinutes(keys.length));
   const requiredMinutes = Math.max(0, baseMinutes - leaveMinutes);
   // 예상 초과 = 채운 시간 − 필수 시간 (음수면 부족). 남은 날의 기본 기록 8h도 채운 시간에 들어 있다
   const overtimeMinutes = filledMinutes - requiredMinutes;
@@ -150,8 +180,10 @@ export function monthSummary({ year, month, records, holidays, today }) {
     ? null
     : Math.max(0, Math.ceil((requiredMinutes - (filledMinutes - openMinutes)) / openDays));
 
+  const phase = keys[keys.length - 1] < today ? 'past' : keys[0] > today ? 'future' : 'now';
+
   return {
-    businessDays, annualDays, leaveMinutes, requiredMinutes, filledMinutes,
+    phase, enteredDays, businessDays, annualDays, leaveMinutes, requiredMinutes, filledMinutes,
     overtimeMinutes, currentOvertimeMinutes, remainingDays, openDays, openMinutes, percent, dailyAverage,
   };
 }

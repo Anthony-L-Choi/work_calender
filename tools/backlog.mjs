@@ -4,6 +4,7 @@
 //   node tools/backlog.mjs show <id>
 //   node tools/backlog.mjs set <id> <status>
 //   node tools/backlog.mjs edit <id> <field> <value>
+//   node tools/backlog.mjs add <field>=<value> ...  (title·summary·where·note 필수, id는 자동)
 //   node tools/backlog.mjs validate
 import { readFileSync, writeFileSync, renameSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -220,6 +221,29 @@ function cmdEdit(id, field, value) {
   console.log(`${id}.${field}\n  이전: ${show(before)}\n  이후: ${show(task[field])}`);
 }
 
+/** 새 작업을 todo로 추가한다. id는 가장 큰 번호 다음 */
+function cmdAdd(pairs) {
+  const data = load();
+  const last = Math.max(0, ...(data.tasks ?? []).map((t) => Number(String(t.id).slice(3)) || 0));
+  const task = {
+    id: `LB-${String(last + 1).padStart(3, '0')}`, status: 'todo', priority: '핵심', category: '화면', title: '', summary: '',
+    where: '', parent: null, deps: [], doc: null, done_at: null, note: '',
+  };
+  for (const pair of pairs) {
+    const at = pair.indexOf('=');
+    const field = pair.slice(0, at);
+    const value = pair.slice(at + 1);
+    if (at < 1 || !EDIT_FIELDS.includes(field)) fail(`"${pair}"을(를) 읽을 수 없습니다. 가능한 필드: ${EDIT_FIELDS.join(', ')}`);
+    task[field] = field === 'deps' ? value.split(',').map((s) => s.trim()).filter(Boolean) : value;
+  }
+  data.tasks.push(task);
+  data.meta.updated = today();
+  const problems = validate(data);
+  if (problems.length > 0) fail(`검증에 실패해 추가하지 않았습니다:\n- ${problems.join('\n- ')}`);
+  save(data);
+  console.log(`${task.id} 추가: ${task.title}`);
+}
+
 function cmdValidate() {
   const problems = validate(load());
   if (problems.length === 0) {
@@ -245,10 +269,13 @@ switch (command) {
   case 'edit':
     cmdEdit(args[0], args[1], args[2]);
     break;
+  case 'add':
+    cmdAdd(args);
+    break;
   case 'validate':
     cmdValidate();
     break;
   default:
-    console.error('사용법: node tools/backlog.mjs <list | show <id> | set <id> <status> | edit <id> <field> <value> | validate>');
+    console.error('사용법: node tools/backlog.mjs <list | show <id> | set <id> <status> | edit <id> <field> <value> | add <field>=<value> ... | validate>');
     process.exit(1);
 }

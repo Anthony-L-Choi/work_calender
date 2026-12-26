@@ -9,6 +9,8 @@
   <link rel="icon" href="icons/icon-192.png" type="image/png">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
   <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/months.css">
+  <link rel="stylesheet" href="css/leave.css">
   <script type="module" src="js/app.js"></script>
 </head>
 <body>
@@ -19,6 +21,22 @@
   </header>
 
   <section class="main settings" id="settings" hidden>
+    <section class="panel">
+      <h2>연차</h2>
+      <label class="leave-row"><span>입사일</span><input type="date" id="hire-date"></label>
+      <small class="error" id="hire-error"></small>
+      <div class="leave-row"><span>산정 기준</span><span class="rule">회계연도 · 매년 3월 1일 · 소수 올림</span></div>
+      <div id="leave-result" hidden>
+        <div class="leave-tiles">
+          <div><span id="leave-total-label"></span><strong id="leave-total"></strong></div>
+          <div><span>사용</span><strong id="leave-used"></strong></div>
+          <div><span>잔여</span><strong id="leave-left"></strong></div>
+        </div>
+        <button type="button" class="leave-more" id="leave-detail">계산 과정 보기</button>
+      </div>
+      <p class="leave-hint">사용은 달력에 연차로 저장한 날만 세요. 앱을 쓰기 전에 쓴 연차도 그 달로 가서 넣어야 잔여가 맞아요.</p>
+    </section>
+
     <section class="panel">
       <h2>사용자 휴일</h2>
       <form class="holiday-form" id="custom-form" novalidate>
@@ -33,25 +51,38 @@
       </form>
       <small class="error" id="custom-error"></small>
       <ul class="list" id="custom-list"></ul>
+      <p class="holiday-range" id="holiday-range"></p>
     </section>
 
   </section>
 
   <main class="main" id="home">
-    <!-- 한 화면: 요약 띠(월 제목·⚙ / 필수·근무일수 한 줄 / 5칸) / 달력(남는 높이를 채움) / 입력 시트 -->
+    <!-- 한 화면: 요약 띠(◀ 월 제목 ▶ · 오늘 · ⚙ / 필수·근무일수 한 줄 / 5칸) / 달력(남는 높이를 채움) / 입력 시트 -->
     <section class="summary" id="summary" aria-live="polite">
       <div class="summary-head">
-        <h2 id="month-title"></h2>
+        <div class="month-head">
+          <button type="button" class="month-nav" id="month-prev" aria-label="이전 달"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+          <h2><button type="button" class="month-pick" id="month-pick" aria-haspopup="dialog">
+            <span class="title"><span id="month-title"></span><svg width="11" height="11" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8l8 8 8-8"/></svg></span>
+            <span class="fiscal" id="month-fiscal"></span>
+          </button></h2>
+          <button type="button" class="month-nav" id="month-next" aria-label="다음 달"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+        </div>
+        <button type="button" class="today-btn" id="month-today" hidden>오늘</button>
         <button type="button" class="icon-btn" id="settings-open" aria-label="설정" title="설정">⚙</button>
       </div>
-      <p class="summary-days" id="sum-days"></p>
-      <!-- 칸을 누르면 그 값의 설명 말풍선(#tip, 토글팁)이 칸 아래에 뜬다 (js/tips.js) -->
+      <!-- 오른쪽은 입사일을 넣으면 보이는 잔여 연차 (js/leave-view.js) -->
+      <div class="summary-sub">
+        <p class="summary-days" id="sum-days"></p>
+        <button type="button" class="leave-line" id="leave-line" aria-haspopup="dialog" hidden>연차 <strong id="leave-line-left"></strong><svg width="10" height="10" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+      </div>
+      <!-- 이름표와 값은 js/summary.js가 채운다 (지난달은 끝난 결과, 그 밖에는 남은 날). 칸을 누르면 그 값의 설명 말풍선(#tip, 토글팁)이 칸 아래에 뜬다 (js/tips.js) -->
       <div class="summary-grid">
-        <button type="button" class="stat" data-tip="current" popovertarget="tip" aria-expanded="false"><span class="stat-label">어제까지</span><span class="stat-value" id="sum-current"></span></button>
-        <button type="button" class="stat" data-tip="overtime" popovertarget="tip" aria-expanded="false"><span class="stat-label">예상</span><span class="stat-value" id="sum-overtime"></span></button>
-        <button type="button" class="stat" data-tip="remaining" popovertarget="tip" aria-expanded="false"><span class="stat-label">남은 근무일</span><span class="stat-value" id="sum-remaining"></span></button>
-        <button type="button" class="stat" data-tip="open" popovertarget="tip" aria-expanded="false"><span class="stat-label">미입력일</span><span class="stat-value" id="sum-open"></span></button>
-        <button type="button" class="stat" data-tip="average" popovertarget="tip" aria-expanded="false"><span class="stat-label">미입력일 평균</span><span class="stat-value" id="sum-average"></span></button>
+        <button type="button" class="stat" popovertarget="tip" aria-expanded="false"><span class="stat-label"></span><span class="stat-value"></span></button>
+        <button type="button" class="stat" popovertarget="tip" aria-expanded="false"><span class="stat-label"></span><span class="stat-value"></span></button>
+        <button type="button" class="stat" popovertarget="tip" aria-expanded="false"><span class="stat-label"></span><span class="stat-value"></span></button>
+        <button type="button" class="stat" popovertarget="tip" aria-expanded="false"><span class="stat-label"></span><span class="stat-value"></span></button>
+        <button type="button" class="stat" popovertarget="tip" aria-expanded="false"><span class="stat-label"></span><span class="stat-value"></span></button>
       </div>
     </section>
     <div class="tip" id="tip" popover></div>
@@ -111,6 +142,36 @@
       </form>
     </section>
   </main>
+
+  <!-- 달 고르기: 지난·이번·다음 연도(3월~2월) 36달 -->
+  <dialog class="bottom-dialog" id="month-dialog" aria-labelledby="month-dialog-title">
+    <div class="dialog-body">
+      <div class="dialog-head">
+        <h2 id="month-dialog-title">달 고르기</h2>
+        <button type="button" class="icon-btn" id="month-dialog-now">이번 달로</button>
+        <button type="button" class="icon-btn dialog-close" aria-label="닫기">✕</button>
+      </div>
+      <div id="month-years"></div>
+      <p class="dialog-note">숫자는 그 달의 초과(+)·부족(−)이에요. 회색은 입력한 날이 없어 기본값으로만 계산한 달이라 합계에서 빼요.</p>
+    </div>
+  </dialog>
+
+  <!-- 연차 계산 과정: 첫해 비례분 계산 단계와 3년치 발생·사용·잔여 -->
+  <dialog class="bottom-dialog" id="leave-dialog" aria-labelledby="leave-dialog-title">
+    <div class="dialog-body">
+      <div class="dialog-head">
+        <h2 id="leave-dialog-title">연차 계산 과정</h2>
+        <button type="button" class="icon-btn dialog-close" aria-label="닫기">✕</button>
+      </div>
+      <p class="dialog-note" id="leave-basis"></p>
+      <section class="leave-box" id="leave-steps-box">
+        <h3 id="leave-steps-title"></h3>
+        <ol class="leave-list" id="leave-steps"></ol>
+      </section>
+      <ul class="leave-list" id="leave-years"></ul>
+      <p class="dialog-note">줄마다 발생 − 사용 = 잔여예요. 근속 3년부터 2년마다 1일씩 늘어 최대 25일이고, 월차는 입사 1년까지만 쓸 수 있어요. 남은 연차는 다음 연도로 넘기지 않아요. 법정 기준(출근율 80% 이상)이라 회사 규정이 다르면 그 값이 맞아요.</p>
+    </div>
+  </dialog>
 
 </body>
 </html>

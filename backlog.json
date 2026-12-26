@@ -1,7 +1,7 @@
 {
   "$schema_version": "1",
   "meta": {
-    "updated": "2026-10-30",
+    "updated": "2026-12-26",
     "context_doc": "SPEC.md",
     "note": "근무시간 계산기(PWA) 작업 SSOT — 상세 기준은 각 작업의 summary와 note에 있다"
   },
@@ -426,6 +426,132 @@
       "doc": "SPEC.md §5 기술 제약",
       "done_at": "2026-10-03",
       "note": "앱 파일 목록을 캐시 이름(버전 포함)과 함께 미리 캐시하고, 파일을 바꾸면 캐시 버전을 올린다. 외부 네트워크 요청은 하지 않는다"
+    },
+    {
+      "id": "LB-126",
+      "status": "done",
+      "priority": "핵심",
+      "category": "화면",
+      "title": "공휴일 데이터 2025-03 ~ 2028-02",
+      "summary": "완료: 2025년 10월 8일(추석 대체), 2026년 5월 1일(노동절), 2027년 7월 19일(제헌절 대체), 2028년 1월 27일(설날) 칸이 휴일로 표시되고 눌리지 않는다",
+      "where": "js/holidays.js, js/settings.js",
+      "parent": null,
+      "deps": [],
+      "doc": "SPEC.md §4.4",
+      "done_at": "2026-12-26",
+      "note": "3년 보기 범위(지난·이번·다음 연도, 3월~2월)를 모두 덮는다. 매년 3월 1일에 범위가 1년 밀리므로 HOLIDAY_RANGE를 넘으면 설정에 경고를 보인다 (SPEC D40)"
+    },
+    {
+      "id": "LB-127",
+      "status": "done",
+      "priority": "핵심",
+      "category": "화면",
+      "title": "모든 달의 빈 날을 기본 8:00으로 계산",
+      "summary": "완료: 빈 저장소로 2025년 5월을 열면 근무일이 모두 8:00(D-Day는 D-Day)로 보이고 최종 초과가 −8:00이며, localStorage에는 기록이 생기지 않는다",
+      "where": "js/calc.js, js/app.js, js/store.js",
+      "parent": null,
+      "deps": [
+        "LB-126"
+      ],
+      "doc": "SPEC.md §2",
+      "done_at": "2026-12-26",
+      "note": "저장하지 않고 계산할 때만 채운다(monthRecords). 이번 달 자동 저장(D22)을 대체한다. D-Day 날짜의 기본은 D-Day다 (SPEC D41)"
+    },
+    {
+      "id": "LB-128",
+      "status": "done",
+      "priority": "핵심",
+      "category": "화면",
+      "title": "3년 달 이동과 달 고르기",
+      "summary": "완료: ◀ ▶와 달력 쓸어 넘기기로 달이 바뀌고, 월 제목을 누르면 3년 36달 표가 열려 고른 달로 가며, 범위 끝에서 버튼이 꺼지고, 다른 달에서 [오늘]을 누르면 이번 달로 돌아온다",
+      "where": "js/months.js, js/summary.js, js/app.js, js/date.js, css/months.css, index.html",
+      "parent": null,
+      "deps": [
+        "LB-127"
+      ],
+      "doc": "SPEC.md §3",
+      "done_at": "2026-12-26",
+      "note": "연도는 3월~2월. 위젯은 늘 이번 달만 넘긴다. 저장하지 않은 변경이 있으면 달을 옮기기 전에 묻는다 (SPEC D40)"
+    },
+    {
+      "id": "LB-129",
+      "status": "done",
+      "priority": "핵심",
+      "category": "화면",
+      "title": "입사일로 연차 자동 계산",
+      "summary": "완료: 입사일 2024-07-01을 넣으면 2025년도 비례분이 10일(9.99 올림), 2026년도가 15일로 나오고, 메인 화면에 잔여 연차가 보인다",
+      "where": "js/leave.js, js/leave-view.js, js/dialog.js, js/settings.js, js/store.js, css/leave.css",
+      "parent": null,
+      "deps": [
+        "LB-128"
+      ],
+      "doc": null,
+      "done_at": "2026-12-26",
+      "note": "회계연도(3월 1일) 기준, 비례분 소수는 1일 단위 올림. 1년 미만 월차는 최대 11일, 근속 3년부터 2년마다 +1일, 최대 25일"
+    },
+    {
+      "id": "LB-130",
+      "status": "todo",
+      "priority": "핵심",
+      "category": "화면",
+      "title": "연간 요약표",
+      "summary": "완료: 메인 화면에서 연간 요약을 열면 3월~2월 12달의 필수·근무·초과·연차와 합계가 보이고, 달을 누르면 그 달로 간다",
+      "where": "js/year.js",
+      "parent": null,
+      "deps": [
+        "LB-129"
+      ],
+      "doc": null,
+      "done_at": null,
+      "note": "연도 앞뒤로 넘길 수 있다. 화면 예시는 개선안 ④"
+    },
+    {
+      "id": "LB-131",
+      "status": "todo",
+      "priority": "핵심",
+      "category": "화면",
+      "title": "지난달 정산 잠금",
+      "summary": "완료: 지난달 날짜를 열면 칸이 잠겨 있고, [잠금 풀기]를 눌러야 고칠 수 있다",
+      "where": "js/sheet.js",
+      "parent": null,
+      "deps": [
+        "LB-128"
+      ],
+      "doc": null,
+      "done_at": null,
+      "note": "이번 달과 다음 달은 잠그지 않는다. sheet.js가 300줄에 가까우니 나눠서 만든다"
+    },
+    {
+      "id": "LB-132",
+      "status": "todo",
+      "priority": "핵심",
+      "category": "화면",
+      "title": "지금 시각 넣기 버튼",
+      "summary": "완료: 오늘 시트에서 출근·퇴근 칸의 [지금]을 누르면 현재 시각이 들어가고 저장 버튼이 켜진다",
+      "where": "js/sheet.js",
+      "parent": null,
+      "deps": [
+        "LB-128"
+      ],
+      "doc": null,
+      "done_at": null,
+      "note": "오늘 날짜에서만 보인다. 자동 저장은 하지 않는다"
+    },
+    {
+      "id": "LB-133",
+      "status": "todo",
+      "priority": "핵심",
+      "category": "화면",
+      "title": "백업 내보내기·가져오기",
+      "summary": "완료: 내보낸 파일을 빈 앱에서 가져오면 기록·사용자 휴일·입사일이 그대로 돌아온다",
+      "where": "js/backup.js, js/settings.js, js/store.js",
+      "parent": null,
+      "deps": [
+        "LB-129"
+      ],
+      "doc": null,
+      "done_at": null,
+      "note": "D25(백업 없음)를 뒤집는다. 3년치 기록이 쌓여 잃을 위험이 커졌기 때문이다. 가져오기 전에 형식을 검증한다"
     }
   ]
 }

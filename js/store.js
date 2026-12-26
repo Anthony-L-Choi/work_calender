@@ -6,7 +6,7 @@ const KEY = 'workcal.v1';
 const VERSION = 2;
 
 function empty() {
-  return { version: VERSION, records: {}, customHolidays: [] };
+  return { version: VERSION, records: {}, customHolidays: [], hireDate: null };
 }
 
 /**
@@ -56,19 +56,9 @@ export function saveRecord({ date, start, end, excludeMinutes, leave }) {
   saveData(data);
 }
 
-/**
- * 기록이 없는 날짜에만 같은 근무 시각으로 기록을 만든다 (있는 기록은 건드리지 않는다). 만든 개수를 돌려준다
- * @param {string[]} dates
- * @param {{start: string|null, end: string|null, excludeMinutes: number|null, leave?: string|null}} times
- */
-export function fillMissingRecords(dates, times) {
-  const data = loadData();
-  const missing = dates.filter((date) => !data.records[date]);
-  if (missing.length === 0) return 0;
-  const updatedAt = localIso();
-  for (const date of missing) data.records[date] = { date, leave: null, ...times, updatedAt };
-  saveData(data);
-  return missing.length;
+/** 연차를 계산할 입사일. null이면 계산하지 않는다 @param {string|null} hireDate */
+export function saveHireDate(hireDate) {
+  saveData({ ...loadData(), hireDate });
 }
 
 /** 같은 날짜가 있으면 이름을 바꾼다 */

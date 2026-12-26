@@ -22,13 +22,8 @@ const saveButton = /** @type {HTMLButtonElement} */ ($('btn-save'));
 let current = null;
 /** 불러오거나 저장한 직후의 칸 값. 지금 값과 다르면 저장하지 않은 변경이 있다 */
 let loaded = '';
-/** 그 날짜에 저장한 기록이 없으면 true. 기본값 그대로도 저장할 수 있게 버튼을 켜 둔다 */
-let unsaved = false;
-/**
- * 저장하지 않은 변경이 있을 때 누른 다음 날짜. [저장]이나 [버리기]를 고르면 그 날짜를 띄운다
- * @type {{date: string, options: SheetOptions} | null}
- */
-let pending = null;
+/** 저장하지 않은 변경이 있을 때 하려던 일(다른 날짜 띄우기, 달 옮기기). [저장]이나 [버리기]를 고르면 한다 */
+let pending = /** @type {(() => void) | null} */ (null);
 let savedTimer = 0;
 
 function readForm() {
@@ -74,9 +69,9 @@ function updateHint() {
   workEl.replaceChildren('근무', Object.assign(document.createElement('strong'), { textContent: formatMinutes(work) }));
 }
 
-/** 저장 버튼: 고친 값이 있거나 아직 저장하지 않은 날만 켠다. 다시 고치면 '저장됨'을 바로 내린다 */
+/** 저장 버튼: 고친 값이 있을 때만 켠다 (기록이 없는 날은 저장하지 않아도 기본값으로 계산한다). 다시 고치면 '저장됨'을 바로 내린다 */
 function updateSaveButton() {
-  saveButton.disabled = !current || !(unsaved || snapshot() !== loaded);
+  saveButton.disabled = !current || snapshot() === loaded;
   if (!saveButton.disabled) saveButton.classList.remove('saved');
 }
 
@@ -101,13 +96,18 @@ function syncLeave() {
  */
 export function openSheet(date, options) {
   if (current?.date === date) return;
-  if (current && snapshot() !== loaded) {
-    pending = { date, options };
-    $('sheet-pending').hidden = false;
-    sheet.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  leaveSheet(() => load(date, options));
+}
+
+/** 지금 날짜를 떠나 next를 한다. 저장하지 않은 변경이 있으면 [저장]·[버리기]를 먼저 묻는다 */
+export function leaveSheet(next) {
+  if (!current || snapshot() === loaded) {
+    next();
     return;
   }
-  load(date, options);
+  pending = next;
+  $('sheet-pending').hidden = false;
+  sheet.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
 }
 
 /** @param {string} date @param {SheetOptions} options */
@@ -137,7 +137,6 @@ function load(date, { holidayName, isDDay = false, onChange, onShow }) {
   showErrors({});
   updateHint();
   loaded = snapshot();
-  unsaved = !record;
   updateSaveButton();
   onShow?.(date);
 }
@@ -261,7 +260,6 @@ function save() {
     leave: input.leave,
   });
   loaded = snapshot();
-  unsaved = false;
   current.onChange();
   // 버튼을 끄고 잠깐 '저장됨'을 보인다
   updateSaveButton();
@@ -284,17 +282,19 @@ $('btn-reset').addEventListener('click', () => {
   updateSaveButton();
 });
 
-// 저장하지 않은 변경 묻기: [저장]은 저장에 성공하면 누른 날짜로, 실패하면 오류를 보이고 지금 날짜에 머문다
+// 저장하지 않은 변경 묻기: [저장]은 저장에 성공하면 하려던 일로, 실패하면 오류를 보이고 지금 날짜에 머문다
 $('pending-save').addEventListener('click', () => {
   const next = pending;
-  if (next && save()) load(next.date, next.options);
+  if (next && save()) next();
   else {
     pending = null;
     $('sheet-pending').hidden = true;
   }
 });
 
-// [버리기]: 고친 값을 버리고 누른 날짜를 띄운다
+// [버리기]: 고친 값을 버리고 하려던 일을 한다
 $('pending-discard').addEventListener('click', () => {
-  if (pending) load(pending.date, pending.options);
+  const next = pending;
+  current = null;
+  next?.();
 });

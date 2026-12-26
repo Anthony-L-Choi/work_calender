@@ -1,7 +1,9 @@
-// 설정 화면: 사용자 휴일. 라우터 없이 섹션 show/hide로 전환한다.
-// 내장 공휴일은 항상 휴일로 계산하므로 설정에서 다루지 않는다
+// 설정 화면: 연차(leave-view.js)와 사용자 휴일. 라우터 없이 섹션 show/hide로 전환한다.
+// 내장 공휴일은 항상 휴일로 계산하므로 고르지 않고, 데이터가 들어 있는 기간만 알려준다
 import { addCustomHoliday, loadData, removeCustomHoliday } from './store.js';
-import { daysInMonth, parseKey, toKey, todayKey } from './date.js';
+import { daysInMonth, monthIndex, pad, parseKey, toKey, todayKey, viewRange } from './date.js';
+import { HOLIDAY_RANGE } from './holidays.js';
+import { renderLeavePanel } from './leave-view.js';
 
 const $ = (id) => document.getElementById(id);
 const dateInput = /** @type {HTMLInputElement} */ ($('custom-date'));
@@ -31,14 +33,14 @@ function selectedDate() {
   return toKey(Number(yearSelect.value), Number(monthSelect.value), Number(daySelect.value));
 }
 
-/** 연도는 올해와 내년만 고른다. 달력 창도 같은 범위로 막는다 */
+/** 연도는 볼 수 있는 3년(3월~2월)이 걸친 해만 고른다. 달력 창도 같은 범위로 막는다 */
 function setDate(key) {
-  const thisYear = parseKey(todayKey()).year;
-  fillOptions(yearSelect, thisYear, thisYear + 1, '년');
-  dateInput.min = toKey(thisYear, 1, 1);
-  dateInput.max = toKey(thisYear + 1, 12, 31);
+  const { min, max } = viewRange(todayKey());
+  fillOptions(yearSelect, min.year, max.year, '년');
+  dateInput.min = toKey(min.year, 1, 1);
+  dateInput.max = toKey(max.year, 12, 31);
   const { year, month, day } = parseKey(key);
-  yearSelect.value = String(Math.min(Math.max(year, thisYear), thisYear + 1));
+  yearSelect.value = String(Math.min(Math.max(year, min.year), max.year));
   monthSelect.value = String(month);
   fillDays();
   daySelect.value = String(Math.min(day, daySelect.options.length));
@@ -88,9 +90,22 @@ function render() {
   }
 }
 
+/** 내장 공휴일이 들어 있는 기간. 볼 수 있는 달보다 짧으면 경고로 바꾼다 */
+function renderHolidayRange() {
+  const label = (m) => `${m.year}.${pad(m.month)}`;
+  const { min, max } = HOLIDAY_RANGE;
+  const range = viewRange(todayKey());
+  const short = monthIndex(range.min) < monthIndex(min) || monthIndex(range.max) > monthIndex(max);
+  const note = $('holiday-range');
+  note.classList.toggle('warn', short);
+  note.textContent = `내장 공휴일: ${label(min)} ~ ${label(max)}`
+    + (short ? ' — 이 기간 밖의 달에는 공휴일이 없어요. 앱을 업데이트하거나 사용자 휴일로 넣어 주세요.' : '');
+}
+
 function changed(action) {
   action();
   render();
+  renderLeavePanel();
   current?.onChange();
 }
 
@@ -107,6 +122,8 @@ export function openSettings({ onChange }) {
   $('custom-error').textContent = '';
   setDate(todayKey());
   render();
+  renderHolidayRange();
+  renderLeavePanel();
   show(true);
   // 휴대폰 뒤로가기(APK는 MainActivity가 웹 뒤로가기로 넘긴다)로 달력에 돌아오도록 기록을 하나 쌓는다
   history.pushState({ settings: true }, '');
@@ -123,8 +140,9 @@ $('settings-back').addEventListener('click', () => {
   else closeSettings();
 });
 
+// 설정 위에 뜬 창을 닫은 뒤로가기면(아직 settings 기록에 있으면) 설정은 그대로 둔다
 window.addEventListener('popstate', () => {
-  if (!$('settings').hidden) closeSettings();
+  if (!$('settings').hidden && !history.state?.settings) closeSettings();
 });
 
 $('custom-form').addEventListener('submit', (event) => {

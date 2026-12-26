@@ -4,6 +4,7 @@
   --text: #1f2933;
   --muted: #6b7280;
   --line: #e3e6ea;
+  --dash: #b4bbc6;
   --primary: #2563eb;
   --primary-soft: #dbe6fd;
   --red: #dc2626;
@@ -22,6 +23,7 @@
     --text: #e5e7eb;
     --muted: #9ca3af;
     --line: #2d333b;
+    --dash: #4b5563;
     --primary: #60a5fa;
     --primary-soft: #1e3a5f;
     --red: #f87171;
@@ -68,8 +70,8 @@ button { font: inherit; color: inherit; }
 }
 /* 첫 줄: 월 제목 · ⚙, 둘째 줄: 필수 · 근무일수 (작게) */
 .summary-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.summary-head h2 { margin: 0; font-size: 17px; white-space: nowrap; }
-.summary-days { margin: 0 0 6px; color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.summary-head h2 { margin: 0; }
+.summary-days { margin: 0; color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .summary-head .icon-btn { padding: 2px 8px; font-size: 16px; }
 /* 5칸 한 줄: 어제까지·예상 초과, 남은 근무일·미입력일·미입력일 평균. 칸 전체가 토글팁 버튼이다 (누르는 영역 44px 이상) */
 .summary-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 2px; margin: 0; text-align: center; }
@@ -270,4 +272,6 @@ button { font: inherit; color: inherit; }
   display: flex; align-items: center; justify-content: space-between; gap: 8px;
   padding: 8px 0; border-top: 1px solid var(--line);
 }
+.holiday-range { margin: 10px 0 0; color: var(--muted); font-size: 12px; line-height: 1.5; word-break: keep-all; }
+.holiday-range.warn { color: var(--red); }
 .list li.empty { color: var(--muted); justify-content: flex-start; }
