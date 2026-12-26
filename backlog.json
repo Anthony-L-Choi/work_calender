@@ -539,7 +539,7 @@
     },
     {
       "id": "LB-133",
-      "status": "in_progress",
+      "status": "done",
       "priority": "핵심",
       "category": "화면",
       "title": "백업 내보내기·가져오기",
@@ -550,7 +550,7 @@
         "LB-129"
       ],
       "doc": null,
-      "done_at": null,
+      "done_at": "2026-12-27",
       "note": "D25(백업 없음)를 뒤집는다. 3년치 기록이 쌓여 잃을 위험이 커졌기 때문이다. 가져오기 전에 형식을 검증한다"
     }
   ]
