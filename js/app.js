@@ -6,13 +6,14 @@ import {
 } from './calc.js';
 import { loadData } from './store.js';
 import { leaveSheet, openSheet, showSheetMessage } from './sheet.js';
-import { openSettings } from './settings.js';
+import { openSettings, refreshSettings } from './settings.js';
 import { onOpenDate, pushWidget } from './widget.js';
 import { initViewport, syncSize } from './viewport.js';
 import { initTips } from './tips.js';
 import { renderSummary } from './summary.js';
 import { inRange, initMonths, renderMonthHead } from './months.js';
 import { initLeave, renderLeaveLine } from './leave-view.js';
+import { initBackup } from './backup-view.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -174,8 +175,22 @@ if ('serviceWorker' in navigator && !('Capacitor' in window)) {
   });
 }
 
+// 설정이나 창을 연 채 새로고침하면 그 표시가 history에 남는다. 처음엔 늘 달력 화면이므로 지운다 (남으면 설정이 뒤로가기로 닫히지 않는다)
+if (history.state) history.replaceState(null, '');
+
 initMonths({ onMove: goMonth });
 initLeave({ onChange: render });
+initBackup({
+  onReplace: () => {
+    // 시트에 떠 있던 옛 기록을 버리고 이번 달부터 새로 그린다
+    showSheetMessage('');
+    selected = null;
+    moved = null;
+    render();
+    selectFirst();
+    refreshSettings();
+  },
+});
 render();
 selectToday();
 initViewport();

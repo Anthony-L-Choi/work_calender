@@ -6,7 +6,7 @@ const KEY = 'workcal.v1';
 const VERSION = 2;
 
 function empty() {
-  return { version: VERSION, records: {}, customHolidays: [], hireDate: null };
+  return { version: VERSION, records: {}, customHolidays: [], hireDate: null, backupDate: null };
 }
 
 /**
@@ -59,6 +59,16 @@ export function saveRecord({ date, start, end, excludeMinutes, leave }) {
 /** 연차를 계산할 입사일. null이면 계산하지 않는다 @param {string|null} hireDate */
 export function saveHireDate(hireDate) {
   saveData({ ...loadData(), hireDate });
+}
+
+/** 마지막으로 백업한 날 @param {string} backupDate */
+export function saveBackupDate(backupDate) {
+  saveData({ ...loadData(), backupDate });
+}
+
+/** 백업에서 가져온 데이터로 모두 바꾼다 (검사는 backup.js가 먼저 한다) */
+export function replaceData(data) {
+  saveData({ ...empty(), ...data });
 }
 
 /** 같은 날짜가 있으면 이름을 바꾼다 */

@@ -1,7 +1,7 @@
 {
   "$schema_version": "1",
   "meta": {
-    "updated": "2026-12-26",
+    "updated": "2026-12-27",
     "context_doc": "SPEC.md",
     "note": "근무시간 계산기(PWA) 작업 SSOT — 상세 기준은 각 작업의 summary와 note에 있다"
   },
@@ -437,7 +437,7 @@
       "where": "js/holidays.js, js/settings.js",
       "parent": null,
       "deps": [],
-      "doc": "SPEC.md §4.4",
+      "doc": "SPEC.md §4.5",
       "done_at": "2026-12-26",
       "note": "3년 보기 범위(지난·이번·다음 연도, 3월~2월)를 모두 덮는다. 매년 3월 1일에 범위가 1년 밀리므로 HOLIDAY_RANGE를 넘으면 설정에 경고를 보인다 (SPEC D40)"
     },
@@ -539,12 +539,12 @@
     },
     {
       "id": "LB-133",
-      "status": "todo",
+      "status": "in_progress",
       "priority": "핵심",
       "category": "화면",
       "title": "백업 내보내기·가져오기",
       "summary": "완료: 내보낸 파일을 빈 앱에서 가져오면 기록·사용자 휴일·입사일이 그대로 돌아온다",
-      "where": "js/backup.js, js/settings.js, js/store.js",
+      "where": "js/backup.js, js/backup-view.js, js/settings.js, js/store.js, css/backup.css, android BackupPlugin.java",
       "parent": null,
       "deps": [
         "LB-129"

@@ -1,9 +1,10 @@
-// 설정 화면: 연차(leave-view.js)와 사용자 휴일. 라우터 없이 섹션 show/hide로 전환한다.
+// 설정 화면: 연차(leave-view.js), 백업(backup-view.js), 사용자 휴일. 라우터 없이 섹션 show/hide로 전환한다.
 // 내장 공휴일은 항상 휴일로 계산하므로 고르지 않고, 데이터가 들어 있는 기간만 알려준다
 import { addCustomHoliday, loadData, removeCustomHoliday } from './store.js';
 import { daysInMonth, monthIndex, pad, parseKey, toKey, todayKey, viewRange } from './date.js';
 import { HOLIDAY_RANGE } from './holidays.js';
 import { renderLeavePanel } from './leave-view.js';
+import { renderBackupPanel } from './backup-view.js';
 
 const $ = (id) => document.getElementById(id);
 const dateInput = /** @type {HTMLInputElement} */ ($('custom-date'));
@@ -102,10 +103,15 @@ function renderHolidayRange() {
     + (short ? ' — 이 기간 밖의 달에는 공휴일이 없어요. 앱을 업데이트하거나 사용자 휴일로 넣어 주세요.' : '');
 }
 
-function changed(action) {
-  action();
+/** 저장 데이터가 바뀐 뒤 설정 화면을 다시 그린다 */
+export function refreshSettings() {
   render();
   renderLeavePanel();
+}
+
+function changed(action) {
+  action();
+  refreshSettings();
   current?.onChange();
 }
 
@@ -121,9 +127,9 @@ export function openSettings({ onChange }) {
   current = { onChange };
   $('custom-error').textContent = '';
   setDate(todayKey());
-  render();
+  refreshSettings();
   renderHolidayRange();
-  renderLeavePanel();
+  renderBackupPanel();
   show(true);
   // 휴대폰 뒤로가기(APK는 MainActivity가 웹 뒤로가기로 넘긴다)로 달력에 돌아오도록 기록을 하나 쌓는다
   history.pushState({ settings: true }, '');
