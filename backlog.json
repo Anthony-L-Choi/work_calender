@@ -507,34 +507,34 @@
     },
     {
       "id": "LB-131",
-      "status": "todo",
+      "status": "done",
       "priority": "핵심",
       "category": "화면",
       "title": "지난달 정산 잠금",
       "summary": "완료: 지난달 날짜를 열면 칸이 잠겨 있고, [잠금 풀기]를 눌러야 고칠 수 있다",
-      "where": "js/sheet.js",
+      "where": "js/sheet.js, css/sheet-extra.css",
       "parent": null,
       "deps": [
         "LB-128"
       ],
       "doc": null,
-      "done_at": null,
+      "done_at": "2026-12-27",
       "note": "이번 달과 다음 달은 잠그지 않는다. sheet.js가 300줄에 가까우니 나눠서 만든다"
     },
     {
       "id": "LB-132",
-      "status": "todo",
+      "status": "done",
       "priority": "핵심",
       "category": "화면",
       "title": "지금 시각 넣기 버튼",
       "summary": "완료: 오늘 시트에서 출근·퇴근 칸의 [지금]을 누르면 현재 시각이 들어가고 저장 버튼이 켜진다",
-      "where": "js/sheet.js",
+      "where": "js/sheet.js, js/time-input.js, css/sheet-extra.css",
       "parent": null,
       "deps": [
         "LB-128"
       ],
       "doc": null,
-      "done_at": null,
+      "done_at": "2026-12-27",
       "note": "오늘 날짜에서만 보인다. 자동 저장은 하지 않는다"
     },
     {

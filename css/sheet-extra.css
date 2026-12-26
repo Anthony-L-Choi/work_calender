@@ -1,0 +1,19 @@
+/* [지금]: 오늘 시트에서만 출근·퇴근 이름표 오른쪽에 붙는다. 누르는 영역은 위로 넓힌다 */
+.field { position: relative; }
+.now-btn { display: none; }
+.sheet.is-today .now-btn {
+  display: block; position: absolute; top: -2px; right: 0; height: 18px; padding: 0 7px; border: 0; border-radius: 9px;
+  background: var(--primary-soft); color: var(--text); font-size: 11px; font-weight: 600; line-height: 18px; cursor: pointer;
+}
+.sheet.is-today .now-btn::after { content: ''; position: absolute; inset: -12px -4px -3px -8px; }
+.sheet.is-today .now-btn:disabled { opacity: .4; }
+.sheet.is-today .field:has(.now-btn) > span { text-align: left; }
+
+/* 지난달 잠금: 칸을 막고 ↺·저장 자리에 잠김 표시와 [잠금 풀기]를 보인다 */
+.lock-note, .unlock-btn { display: none; }
+.sheet.locked .lock-note { display: flex; align-items: center; gap: 3px; color: var(--muted); font-size: 13px; }
+.lock-note svg { fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; }
+.sheet.locked .unlock-btn { display: block; padding: 8px 12px; border-color: var(--primary); white-space: nowrap; }
+.sheet.locked .reset-btn, .sheet.locked .save-btn { display: none; }
+.sheet.locked .leave-check { cursor: default; opacity: .6; }
+.sheet.locked .leave-check input { cursor: default; }

@@ -16,6 +16,12 @@
   min-width: 0; font: inherit; padding: 8px; color: var(--text);
   border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color-scheme: light dark;
 }
+/* 안드로이드는 빈 날짜 칸이 그냥 비어 보여, 누를 수 있다는 안내를 겹쳐 보인다. PC에서 칸에 들어가면 브라우저 글자를 보인다 */
+.hire-field { position: relative; }
+.hire-field input { min-width: 136px; }
+.hire-empty { display: none; position: absolute; left: 10px; top: 50%; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
+.hire-field.empty:not(:focus-within) input { color: transparent; }
+.hire-field.empty:not(:focus-within) .hire-empty { display: block; }
 .leave-row .rule { color: var(--muted); font-size: 13px; text-align: right; }
 .leave-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: 12px 0 10px; }
 .leave-tiles > div { display: flex; flex-direction: column; align-items: center; padding: 8px 4px; border-radius: 10px; background: var(--bg); }

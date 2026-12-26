@@ -44,6 +44,7 @@ export function renderLeavePanel() {
   const fy = currentFiscalYear();
   const b = balance(fy);
   hireInput.value = loadData().hireDate ?? '';
+  $('hire-field').classList.toggle('empty', !hireInput.value);
   $('hire-error').textContent = '';
   $('leave-result').hidden = !b;
   if (!b) return;

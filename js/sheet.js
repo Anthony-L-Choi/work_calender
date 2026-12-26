@@ -1,8 +1,9 @@
-// 달력 아래에 늘 두는 날짜 입력 시트: 날짜 바꾸기, 기존 기록 채우기, 기본값, 검증, 저장
-import { formatMinutes, parseKey, weekdayOf, minutesToTime, normalizeTime, timeToMinutes } from './date.js';
+// 달력 아래에 늘 두는 날짜 입력 시트: 날짜 바꾸기, 기존 기록 채우기, 기본값, 지난달 잠금, 지금 시각, 검증, 저장
+import { formatMinutes, parseKey, weekdayOf, minutesToTime, normalizeTime, nowTime, timeToMinutes, todayKey } from './date.js';
 import { breakMinutes, dayTone, defaultTimes, stayMinutes, workMinutes } from './calc.js';
 import { getRecord, saveRecord } from './store.js';
 import { validateRecord } from './validate.js';
+import { currentText, initTimeInputs } from './time-input.js';
 
 const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
 
@@ -15,6 +16,8 @@ const excludeInput = /** @type {HTMLInputElement} */ ($('in-exclude'));
 const annualInput = /** @type {HTMLInputElement} */ ($('in-annual'));
 const ddayInput = /** @type {HTMLInputElement} */ ($('in-dday'));
 const saveButton = /** @type {HTMLButtonElement} */ ($('btn-save'));
+const timeInputs = [startInput, endInput, excludeInput];
+const nowButtons = /** @type {HTMLButtonElement[]} */ ([...sheet.querySelectorAll('.now-btn')]);
 
 /** @typedef {{holidayName?: string, isDDay?: boolean, onChange: () => void, onShow?: (date: string) => void}} SheetOptions */
 
@@ -25,6 +28,8 @@ let loaded = '';
 /** 저장하지 않은 변경이 있을 때 하려던 일(다른 날짜 띄우기, 달 옮기기). [저장]이나 [버리기]를 고르면 한다 */
 let pending = /** @type {(() => void) | null} */ (null);
 let savedTimer = 0;
+/** 잠금을 푼 지난달 'YYYY-MM'. 다른 달의 날짜를 띄우면 다시 잠근다 */
+let unlockedMonth = '';
 
 function readForm() {
   return {
@@ -37,10 +42,7 @@ function readForm() {
 
 /** 비교용 칸 값. 칸을 눌러 비운 동안에는 원래 값을, '930'처럼 친 값은 '09:30'으로 본다 */
 function snapshot() {
-  const value = (el) => {
-    const v = el.value || (document.activeElement === el ? el.dataset.prev ?? '' : '');
-    return normalizeTime(v) || v;
-  };
+  const value = (el) => normalizeTime(currentText(el)) || currentText(el);
   return JSON.stringify([value(startInput), value(endInput), value(excludeInput), readForm().leave]);
 }
 
@@ -53,11 +55,9 @@ function showErrors(errors) {
 
 /** 세 칸 아래 안내: 자동으로 빠지는 휴게와 그날 근무시간. 연차·D-Day거나 시각을 읽을 수 없으면 비운다 */
 function updateHint() {
-  // 칸을 눌러 비운 동안에는 원래 값으로 계산한다
-  const value = (el) => el.value || (document.activeElement === el ? el.dataset.prev ?? '' : '');
-  const start = normalizeTime(value(startInput));
-  const end = normalizeTime(value(endInput));
-  const exclude = timeToMinutes(normalizeTime(value(excludeInput)) || '00:00');
+  const start = normalizeTime(currentText(startInput));
+  const end = normalizeTime(currentText(endInput));
+  const exclude = timeToMinutes(normalizeTime(currentText(excludeInput)) || '00:00');
   const hint = $('sheet-hint');
   hint.hidden = Boolean(readForm().leave || !start || !end || exclude === null);
   if (hint.hidden) return;
@@ -75,7 +75,13 @@ function updateSaveButton() {
   if (!saveButton.disabled) saveButton.classList.remove('saved');
 }
 
-/** 연차나 D-Day를 고르면 근무 시각 칸을 비우고 막는다 */
+/** 지난달은 정산이 끝나 실수로 바뀌지 않게 잠근다. [잠금 풀기]를 누르면 그 달만 푼다 */
+function isLocked() {
+  const month = current?.date.slice(0, 7) ?? '';
+  return month < todayKey().slice(0, 7) && month !== unlockedMonth;
+}
+
+/** 연차나 D-Day를 고르면 근무 시각 칸을 비우고 막는다. 잠긴 달은 모든 칸을 막는다 */
 function syncLeave() {
   const off = readForm().leave !== null;
   if (off) {
@@ -83,9 +89,14 @@ function syncLeave() {
     endInput.value = '';
     excludeInput.value = '';
   }
-  startInput.disabled = off;
-  endInput.disabled = off;
-  excludeInput.disabled = off;
+  const locked = isLocked();
+  for (const input of timeInputs) input.disabled = off || locked;
+  for (const input of [annualInput, ddayInput]) input.disabled = locked;
+  sheet.classList.toggle('locked', locked);
+  // [지금]은 오늘 날짜에서만 보인다
+  const isToday = current?.date === todayKey();
+  sheet.classList.toggle('is-today', isToday);
+  for (const button of nowButtons) button.disabled = off || !isToday;
 }
 
 /**
@@ -113,6 +124,7 @@ export function leaveSheet(next) {
 /** @param {string} date @param {SheetOptions} options */
 function load(date, { holidayName, isDDay = false, onChange, onShow }) {
   current = { date, isDDay, onChange };
+  if (date.slice(0, 7) !== unlockedMonth) unlockedMonth = '';
   pending = null;
   $('sheet-pending').hidden = true;
   $('sheet-empty').hidden = true;
@@ -169,30 +181,6 @@ function fillDefaultTimes() {
   excludeInput.value = minutesToTime(times.excludeMinutes);
 }
 
-/**
- * 시각 칸: 숫자와 ':'만 남기고, 숫자 4개를 치면 '0930' → '09:30'으로 바꾼다.
- * 지울 때는 콜론을 다시 넣지 않고, '09:'처럼 끝에 남은 콜론은 함께 지운다
- * @param {HTMLInputElement} input
- * @param {boolean} deleting
- */
-function formatTyping(input, deleting) {
-  const cleaned = input.value.replace(/[^\d:]/g, '');
-  let next = cleaned;
-  if (deleting) next = cleaned.replace(/:$/, '');
-  else if (/^\d{4}$/.test(cleaned)) next = `${cleaned.slice(0, 2)}:${cleaned.slice(2)}`;
-  // 값이 같으면 건드리지 않아 커서 위치를 지킨다
-  if (next !== input.value) input.value = next;
-}
-
-const timeInputs = [startInput, endInput, excludeInput];
-
-/** 다음 시각 칸으로 옮긴다. 마지막 칸이면 칸에서 빠져 키보드를 닫는다 */
-function moveNext(input) {
-  const next = timeInputs[timeInputs.indexOf(input) + 1];
-  if (next) next.focus();
-  else input.blur();
-}
-
 form.addEventListener('input', (event) => {
   const target = /** @type {HTMLInputElement} */ (event.target);
   if (target.name === 'leave') {
@@ -201,48 +189,35 @@ form.addEventListener('input', (event) => {
     syncLeave();
     if (!target.checked) fillDefaultTimes();
   }
-  if (timeInputs.includes(target)) {
-    const inputType = /** @type {InputEvent} */ (event).inputType ?? '';
-    const deleting = inputType.startsWith('delete');
-    formatTyping(target, deleting);
-    // 'HH:MM'을 다 쳤고 올바른 시각이면 다음 칸으로. 틀린 값이면 머물러 고치게 한다.
-    // 마지막 칸(제외)은 다 쳐도 키보드를 닫지 않는다 (완료 키를 눌러야 닫힌다)
-    const last = target === timeInputs[timeInputs.length - 1];
-    if (!deleting && !last && /^\d{2}:\d{2}$/.test(target.value) && normalizeTime(target.value)) moveNext(target);
-  }
   updateHint();
   updateSaveButton();
 });
 
-// 키보드의 다음(Enter): 다음 칸으로 옮긴다. 제외 칸의 완료(Enter): 키보드를 닫고 저장 버튼처럼 저장한다
-for (const input of timeInputs) {
-  input.addEventListener('keydown', (event) => {
-    if (event.key !== 'Enter' || event.isComposing) return;
-    event.preventDefault();
-    moveNext(input);
-    // blur에서 '930' 같은 값을 '09:30'으로 맞춘 뒤 저장한다
-    if (input === excludeInput) save();
-  });
-}
-
-// 칸을 누르면 비워서 처음부터 치게 하고, 원래 값은 안내 글자로 보여준다
-// 칸을 벗어날 때 비어 있으면 원래 값으로 되돌리고, '9:30', '930'도 '09:30'으로 맞춘다.
-// 읽을 수 없는 값은 그대로 두고 저장할 때 오류를 보여준다
-for (const input of timeInputs) {
-  input.addEventListener('focus', () => {
-    input.dataset.prev = input.value;
-    input.placeholder = input.value || '00:00';
-    input.value = '';
-  });
-  input.addEventListener('blur', () => {
-    if (input.value === '') input.value = input.dataset.prev ?? '';
-    input.placeholder = '00:00';
-    const normalized = normalizeTime(input.value);
-    if (normalized) input.value = normalized;
+initTimeInputs(timeInputs, {
+  onLeave: () => {
     updateHint();
     updateSaveButton();
-  });
-}
+  },
+  onDone: save,
+});
+
+// [지금]: 누른 칸에 현재 시각을 넣는다. 저장은 하지 않는다
+nowButtons.forEach((button, i) => button.addEventListener('click', () => {
+  // 앱을 켜 둔 채 자정이 지났으면 이 날짜는 더 이상 오늘이 아니다
+  if (current?.date !== todayKey()) {
+    syncLeave();
+    return;
+  }
+  timeInputs[i].value = nowTime();
+  showErrors({});
+  updateHint();
+  updateSaveButton();
+}));
+
+$('btn-unlock').addEventListener('click', () => {
+  unlockedMonth = current?.date.slice(0, 7) ?? '';
+  syncLeave();
+});
 
 /** 검증을 통과하면 저장하고 요약·달력을 다시 그린다. 시트는 닫지 않는다 */
 function save() {

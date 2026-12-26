@@ -24,6 +24,9 @@ export function weekdayOf(key) {
   return new Date(year, month - 1, day).getDay();
 }
 
+/** 지금 시각 'HH:MM' */
+export const nowTime = (now = new Date()) => `${pad(now.getHours())}:${pad(now.getMinutes())}`;
+
 export function todayKey(now = new Date()) {
   return toKey(now.getFullYear(), now.getMonth() + 1, now.getDate());
 }
