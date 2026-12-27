@@ -2,7 +2,7 @@
 // 볼 수 있는 달은 오늘이 속한 연도(3월~2월)와 앞뒤 1년이다
 import { addMonths, fiscalYear, formatSignedMinutes, monthIndex, pad, todayKey, viewRange } from './date.js';
 import { BUILTIN_HOLIDAYS } from './holidays.js';
-import { holidayMap, monthRecords, monthSummary } from './calc.js';
+import { holidayMap, yearSummary } from './calc.js';
 import { loadData } from './store.js';
 import { initDialog, openDialog } from './dialog.js';
 
@@ -29,7 +29,7 @@ export function inRange(target, today = todayKey()) {
 }
 
 /** 연도 이름과 기간. 2026 → ['2026년도', '26.03~27.02'] */
-function fiscalLabel(fy) {
+export function fiscalLabel(fy) {
   return [`${fy}년도`, `${pad(fy % 100)}.03~${pad((fy + 1) % 100)}.02`];
 }
 
@@ -50,32 +50,23 @@ function step(delta) {
   if (inRange(target)) onMove(target);
 }
 
-const el = (tag, className, textContent = '') => Object.assign(document.createElement(tag), { className, textContent });
-const tone = (minutes) => (minutes > 0 ? 'plus' : minutes < 0 ? 'minus' : '');
+export const el = (tag, className, textContent = '') => Object.assign(document.createElement(tag), { className, textContent });
+export const tone = (minutes) => (minutes > 0 ? 'plus' : minutes < 0 ? 'minus' : 'zero');
 
 /** 달 고르기 창의 한 해: 제목 줄(연도 합계)과 3월~2월 12칸 */
 function yearBlock(fy, data, holidays, today) {
   const block = el('section', 'year-block');
   const grid = el('div', 'year-grid');
-  let total = 0;
-  let counted = 0;
-  for (let i = 0; i < 12; i += 1) {
-    const target = addMonths(fy, 3, i);
+  const { months, total } = yearSummary(fy, { records: data.records, holidays, today });
+  for (const s of months) {
+    const target = { year: s.year, month: s.month };
     const button = /** @type {HTMLButtonElement} */ (el('button', 'month-cell'));
     button.type = 'button';
     const value = el('span', 'month-value', '—');
     // 아직 오지 않은 달은 값 대신 —. 입력한 날이 없는 달은 회색으로 보이고 합계에서 뺀다
-    if (monthIndex(target) <= monthIndex(now)) {
-      const records = monthRecords(target.year, target.month, data.records, holidays);
-      const s = monthSummary({ ...target, records, holidays, today });
+    if (s.phase !== 'future') {
       value.textContent = formatSignedMinutes(s.overtimeMinutes);
-      if (s.enteredDays > 0) {
-        value.className = `month-value ${tone(s.overtimeMinutes)}`;
-        total += s.overtimeMinutes;
-        counted += 1;
-      } else {
-        value.classList.add('none');
-      }
+      value.classList.add(s.counted ? tone(s.overtimeMinutes) : 'none');
     }
     button.append(el('span', 'month-name', `${target.month}월`), value);
     if (monthIndex(target) === monthIndex(now)) button.classList.add('now');
@@ -92,7 +83,9 @@ function yearBlock(fy, data, holidays, today) {
   const [name, period] = fiscalLabel(fy);
   const head = el('div', 'year-head');
   head.append(el('h3', '', name), el('span', 'year-period', period));
-  if (counted > 0) head.append(el('span', `year-total ${tone(total)}`, `합계 ${formatSignedMinutes(total)}`));
+  if (total.months > 0) {
+    head.append(el('span', `year-total ${tone(total.overtimeMinutes)}`, `합계 ${formatSignedMinutes(total.overtimeMinutes)}`));
+  }
   block.append(head, grid);
   return block;
 }

@@ -1,5 +1,5 @@
 // 근무시간 계산 순수 함수. 모든 값은 분 단위 정수다. DOM과 localStorage에 접근하지 않는다.
-import { minutesToTime, monthKeys, timeToMinutes, toKey, weekdayOf } from './date.js';
+import { addMonths, minutesToTime, monthKeys, timeToMinutes, toKey, weekdayOf } from './date.js';
 
 export const DAY_MINUTES = 8 * 60;
 // 새 날짜를 열 때 채우는 기본값 (출근 08:00, 제외 0:00. 휴게는 자동으로 빠져 퇴근 17:00)
@@ -186,6 +186,32 @@ export function monthSummary({ year, month, records, holidays, today }) {
     phase, enteredDays, businessDays, annualDays, leaveMinutes, requiredMinutes, filledMinutes,
     overtimeMinutes, currentOvertimeMinutes, remainingDays, openDays, openMinutes, percent, dailyAverage,
   };
+}
+
+/**
+ * 한 연도(3월~2월) 요약. 달마다 monthSummary와 합계를 낸다.
+ * 필수·근무·초과 합계는 이번 달까지의 달 중 직접 입력한 날이 있는 달(counted)만 더한다.
+ * 기본값뿐인 달을 더하면 D-Day만큼(달마다 −8:00) 쌓여 실제와 달라지기 때문이다. 연차는 앞으로 쓸 날도 모두 센다
+ * @param {number} fy 연도 (2026 = 2026년 3월 ~ 2027년 2월)
+ * @param {{records: Record<string, any>, holidays: Map<string,string>, today: string}} p records는 저장된 기록
+ */
+export function yearSummary(fy, { records: saved, holidays, today }) {
+  const total = { months: 0, requiredMinutes: 0, filledMinutes: 0, overtimeMinutes: 0, annualDays: 0 };
+  const months = Array.from({ length: 12 }, (_, i) => {
+    const target = addMonths(fy, 3, i);
+    const records = monthRecords(target.year, target.month, saved, holidays);
+    const s = monthSummary({ ...target, records, holidays, today });
+    const counted = s.phase !== 'future' && s.enteredDays > 0;
+    total.annualDays += s.annualDays;
+    if (counted) {
+      total.months += 1;
+      total.requiredMinutes += s.requiredMinutes;
+      total.filledMinutes += s.filledMinutes;
+      total.overtimeMinutes += s.overtimeMinutes;
+    }
+    return { ...s, ...target, counted };
+  });
+  return { months, total };
 }
 
 /**

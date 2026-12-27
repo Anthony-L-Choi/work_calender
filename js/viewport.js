@@ -147,6 +147,8 @@ export function initViewport() {
   fullHeight = window.innerHeight;
   syncSize();
   window.addEventListener('resize', onResize);
+  // 안드로이드는 내비게이션 바 여백을 처음 그린 뒤에 알려 주기도 한다. 화면 크기는 그대로라 resize가 오지 않으므로 여백이 바뀌면 다시 맞춘다
+  new ResizeObserver(syncSize).observe(probe);
 
   // 시트 칸을 누르면 키보드가 뜨기 전에 미리 올리기 시작한다. 키보드가 끝내 뜨지 않으면(외장 키보드 등) 되돌린다
   document.addEventListener('focusin', (event) => {

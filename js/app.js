@@ -14,6 +14,7 @@ import { renderSummary } from './summary.js';
 import { inRange, initMonths, renderMonthHead } from './months.js';
 import { initLeave, renderLeaveLine } from './leave-view.js';
 import { initBackup } from './backup-view.js';
+import { initYear } from './year.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -179,6 +180,7 @@ if ('serviceWorker' in navigator && !('Capacitor' in window)) {
 if (history.state) history.replaceState(null, '');
 
 initMonths({ onMove: goMonth });
+initYear({ onMove: goMonth, currentView: () => moved ?? thisMonth() });
 initLeave({ onChange: render });
 initBackup({
   onReplace: () => {

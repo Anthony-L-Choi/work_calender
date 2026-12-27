@@ -1,0 +1,55 @@
+/* 메인 화면의 연간 요약 버튼(⚙ 왼쪽). 버튼이 하나 늘어도 360px에서 연도 글자가 잘리지 않게 첫 줄 간격을 줄인다 */
+.summary-head { gap: 4px; }
+.summary-head .month-head { gap: 0; }
+.summary-head .today-btn { padding: 0 8px; }
+.summary-head .icon-btn { width: 32px; height: 32px; padding: 0; display: grid; place-items: center; }
+@media (max-width: 340px) {
+  .summary-head .month-nav { width: 28px; }
+  .summary-head .month-pick .title { font-size: 15px; }
+}
+.year-open svg, .year-nav svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+/* 연간 요약: 화면 전체를 덮는 창 */
+.year-dialog {
+  width: 100%; max-width: none; height: 100%; max-height: none; margin: 0; padding: 0; overflow: auto;
+  border: 0; background: var(--bg); color: var(--text);
+}
+.year-bar {
+  position: sticky; top: 0; z-index: 1; display: flex; align-items: center; gap: 8px;
+  padding: calc(8px + var(--inset-top)) 14px 8px; background: var(--card); border-bottom: 1px solid var(--line);
+}
+.year-bar h2 { margin: 0; font-size: 18px; }
+.year-body {
+  max-width: 480px; margin: 0 auto; padding: 10px 12px calc(12px + var(--inset-bottom));
+  display: flex; flex-direction: column; gap: 10px;
+}
+.year-nav { display: flex; align-items: center; justify-content: space-between; }
+.year-nav .icon-btn { width: 40px; height: 40px; padding: 0; display: grid; place-items: center; }
+.year-nav .icon-btn:disabled { opacity: .3; cursor: default; }
+.year-nav p { margin: 0; text-align: center; }
+.year-nav strong { display: block; font-size: 17px; line-height: 22px; }
+.year-nav span { color: var(--muted); font-size: 12px; line-height: 16px; }
+
+.year-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: 0; text-align: center; }
+.year-cards > div { padding: 7px 4px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); }
+.year-cards dt { color: var(--muted); font-size: 11px; line-height: 15px; }
+.year-cards dd { margin: 0; font-size: 17px; line-height: 23px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.year-cards .leave { color: var(--leave); }
+
+.year-table {
+  width: 100%; table-layout: fixed; border-collapse: separate; border-spacing: 0; overflow: clip;
+  border: 1px solid var(--line); border-radius: 12px; background: var(--card); font-size: 13px; font-variant-numeric: tabular-nums;
+}
+.year-table th, .year-table td { height: 34px; padding: 0 8px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; }
+.year-table th:first-child { width: 18%; padding: 0; text-align: left; }
+.year-table th:last-child, .year-table td:last-child { width: 15%; }
+.year-table thead th { height: 30px; color: var(--muted); font-size: 12px; font-weight: 600; }
+.year-table thead th:first-child, .year-table tfoot th:first-child { padding-left: 10px; }
+.year-table tbody tr { cursor: pointer; }
+.year-table tbody button { width: 100%; height: 34px; padding: 0 0 0 10px; border: 0; background: none; font-weight: 700; text-align: left; cursor: pointer; }
+.year-table tfoot th, .year-table tfoot td { height: 38px; border-top: 1px solid var(--dash); border-bottom: 0; font-weight: 700; }
+.year-table .now { background: var(--primary-soft); }
+.year-table .now button { color: var(--blue); }
+.year-table .none td, .year-table .none:not(.now) button { color: var(--muted); font-weight: 400; }
+.year-cards .plus, .year-table tr:not(.none) .plus { color: var(--blue); }
+.year-cards .minus, .year-table tr:not(.none) .minus { color: var(--red); }

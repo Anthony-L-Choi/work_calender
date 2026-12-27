@@ -491,7 +491,7 @@
     },
     {
       "id": "LB-130",
-      "status": "todo",
+      "status": "done",
       "priority": "핵심",
       "category": "화면",
       "title": "연간 요약표",
@@ -502,7 +502,7 @@
         "LB-129"
       ],
       "doc": null,
-      "done_at": null,
+      "done_at": "2026-12-27",
       "note": "연도 앞뒤로 넘길 수 있다. 화면 예시는 개선안 ④"
     },
     {
