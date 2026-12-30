@@ -23,8 +23,13 @@
 }
 .today-btn[hidden] { display: none; }
 
-/* 달력을 옆으로 쓸어 달을 넘긴다. 위아래 스크롤은 브라우저에 맡긴다 */
-.calendar { touch-action: pan-y; }
+/* 달력을 옆으로 밀어 달을 넘긴다 (js/swipe.js). 위아래 스크롤은 브라우저에 맡긴다.
+   화면 좌우 끝까지 넓혀 밀리는 달이 끝에서 잘리게 하고, 옆 달(.side)은 달력에 겹쳐 두고 옆으로 옮긴다 */
+.calendar-stage {
+  position: relative; flex: 1 0 auto; display: flex; margin: 0 -12px; padding: 0 12px; overflow-x: clip; touch-action: pan-y;
+}
+.calendar-stage > .calendar { flex: 1; min-width: 0; }
+.calendar-stage > .side { position: absolute; inset: 0 12px; }
 /* 입력하지 않아 기본값으로 계산하는 날: 점선 테두리와 회색 숫자 */
 .cell.default:not(.today, .picked) { border-style: dashed; border-color: var(--dash); }
 .cell.default .work.even { color: var(--muted); }

@@ -1,4 +1,4 @@
-// 달 이동: 월 제목 양옆 ◀ ▶, 달력 쓸어 넘기기, [오늘], 3년 달 고르기 창.
+// 달 이동: 월 제목 양옆 ◀ ▶, [오늘], 3년 달 고르기 창. 달력 밀기와 넘어가는 움직임은 swipe.js에 있다.
 // 볼 수 있는 달은 오늘이 속한 연도(3월~2월)와 앞뒤 1년이다
 import { addMonths, fiscalYear, formatSignedMinutes, monthIndex, pad, todayKey, viewRange } from './date.js';
 import { BUILTIN_HOLIDAYS } from './holidays.js';
@@ -12,9 +12,6 @@ const $ = (id) => document.getElementById(id);
 const dialog = /** @type {HTMLDialogElement} */ ($('month-dialog'));
 const prevButton = /** @type {HTMLButtonElement} */ ($('month-prev'));
 const nextButton = /** @type {HTMLButtonElement} */ ($('month-next'));
-
-/** 가로로 이만큼(px) 넘게 쓸면 달을 넘긴다 */
-const SWIPE_MIN = 50;
 
 /** @type {YearMonth} */
 let view = { year: 0, month: 1 };
@@ -45,7 +42,8 @@ export function renderMonthHead(nextView, thisMonth) {
   $('month-today').hidden = monthIndex(view) === monthIndex(now);
 }
 
-function step(delta) {
+/** 앞(-1)이나 뒤(1) 달로 옮긴다. 볼 수 있는 달이 아니면 그대로 둔다 @param {number} delta */
+export function step(delta) {
   const target = addMonths(view.year, view.month, delta);
   if (inRange(target)) onMove(target);
 }
@@ -112,18 +110,4 @@ export function initMonths(options) {
     onMove(now);
   });
   initDialog(dialog);
-
-  // 달력을 옆으로 쓸면 달을 넘긴다. 위아래로 더 많이 움직였으면 스크롤로 본다
-  const calendar = $('calendar');
-  let x = 0;
-  let y = 0;
-  calendar.addEventListener('touchstart', (event) => {
-    x = event.touches[0].clientX;
-    y = event.touches[0].clientY;
-  }, { passive: true });
-  calendar.addEventListener('touchend', (event) => {
-    const dx = event.changedTouches[0].clientX - x;
-    const dy = event.changedTouches[0].clientY - y;
-    if (Math.abs(dx) > SWIPE_MIN && Math.abs(dx) > Math.abs(dy) * 2) step(dx < 0 ? 1 : -1);
-  });
 }

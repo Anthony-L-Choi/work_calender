@@ -594,6 +594,48 @@
       "doc": null,
       "done_at": "2026-12-30",
       "note": "오늘 퇴근을 안 넣었으면 17:00으로 계산한다"
+    },
+    {
+      "id": "LB-137",
+      "status": "done",
+      "priority": "핵심",
+      "category": "화면",
+      "title": "달 넘기기: 손가락 따라오기",
+      "summary": "완료: 달력을 옆으로 밀면 손가락을 따라 움직이고 옆 달이 붙어 온다. 3분의 1 넘게 밀거나 빠르게 튕기면 넘어가고 아니면 제자리로 돌아온다. 볼 수 있는 끝 달에서는 조금만 끌려온다. 저장 안 한 변경이 있으면 제자리로 돌아오고 시트가 먼저 묻는다",
+      "where": "js/swipe.js, js/calendar.js, js/app.js, js/months.js, css/months.css, index.html, sw.js",
+      "parent": null,
+      "deps": [],
+      "doc": null,
+      "done_at": "2026-12-30",
+      "note": "사용자가 시연 네 가지 중 손가락 따라오기를 골랐다 (D50)"
+    },
+    {
+      "id": "LB-138",
+      "status": "done",
+      "priority": "핵심",
+      "category": "화면",
+      "title": "연간 요약: D-Day 사용, 한 화면",
+      "summary": "완료: 연간 요약 위 카드가 연차 사용·휴가 사용·D-Day 사용이고, 360x640~412x915 화면에서 12달과 합계·안내까지 스크롤 없이 보인다",
+      "where": "js/calc.js, js/year.js, css/year.css, index.html",
+      "parent": null,
+      "deps": [],
+      "doc": null,
+      "done_at": "2026-12-30",
+      "note": "누적 초과 카드는 뺀다 (표 합계 줄에는 남는다). D-Day는 오늘까지 지난 것만, 직접 입력한 날이 있는 달에서 센다 (D51)"
+    },
+    {
+      "id": "LB-139",
+      "status": "done",
+      "priority": "핵심",
+      "category": "화면",
+      "title": "위젯: 오늘까지 초과",
+      "summary": "완료: 홈 화면 위젯 요약에 오늘까지 초과가 보이고 앱의 값과 같다",
+      "where": "js/widget.js, android/app/src/main/res/layout/widget_work.xml, WorkWidget.java, SPEC.md",
+      "parent": null,
+      "deps": [],
+      "doc": null,
+      "done_at": "2026-12-30",
+      "note": "배치는 사용자가 시안에서 고른 뒤 만든다"
     }
   ]
 }

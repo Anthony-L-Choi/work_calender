@@ -54,7 +54,7 @@ function cellInfo(key, records, holidays) {
 }
 
 /**
- * 위젯 둘째 줄 오른쪽: 남은 근무일과 하루 평균. 평균을 나눈 날(수정 안 한 날)이 남은 날보다 적으면
+ * 위젯 첫 줄 오른쪽: 남은 근무일과 하루 평균. 평균을 나눈 날(수정 안 한 날)이 남은 날보다 적으면
  * `남은 6일 중 5일 평균 7:59`로 나눈 날 수를 함께 보이고,
  * 같으면 `남은 6일 평균 8:00`으로 쓴다
  * @param {{remainingDays: number, openDays: number, dailyAverage: number|null}} s
@@ -67,9 +67,12 @@ function dailyText({ remainingDays, openDays, dailyAverage }) {
   return `남은 ${remainingDays}일 평균 ${average}`;
 }
 
+/** 초과 값의 글자와 부호. 지난 근무일이 없으면 — @param {number|null} minutes */
+const signedText = (minutes) => (minutes === null ? { text: '—', sign: 0 } : { text: formatSignedMinutes(minutes), sign: Math.sign(minutes) });
+
 /**
  * 이번 달 요약과 달력을 위젯에 넘긴다.
- * 하루 평균과 현재 초과는 날짜마다 미리 계산해 두어, 앱을 열지 않은 날에도 위젯이 그날 값을 고른다
+ * 하루 평균과 어제까지·오늘까지 초과는 날짜마다 미리 계산해 두어, 앱을 열지 않은 날에도 위젯이 그날 값을 고른다
  * @param {{year: number, month: number, records: Record<string, any>, holidays: Map<string,string>, today: string}} p
  */
 export function pushWidget({ year, month, records, holidays, today }) {
@@ -80,17 +83,20 @@ export function pushWidget({ year, month, records, holidays, today }) {
   const daily = {};
   /** @type {Record<string, {text: string, sign: number}>} */
   const current = {};
+  /** @type {Record<string, {text: string, sign: number}>} */
+  const todayOver = {};
   for (const key of keys) {
     const d = monthSummary({ year, month, records, holidays, today: key });
     daily[key] = dailyText(d);
-    const c = d.currentOvertimeMinutes;
-    current[key] = c === null ? { text: '—', sign: 0 } : { text: formatSignedMinutes(c), sign: Math.sign(c) };
+    current[key] = signedText(d.currentOvertimeMinutes);
+    todayOver[key] = signedText(d.todayOvertimeMinutes);
   }
   const data = {
     // 위젯은 이번 달만 보이고 폭이 좁아 연도는 뺀다
     title: `${month}월`,
     required: `필수 ${formatMinutes(s.requiredMinutes)}`,
     current,
+    todayOver,
     overtime: formatSignedMinutes(s.overtimeMinutes),
     overtimeSign: Math.sign(s.overtimeMinutes),
     daily,

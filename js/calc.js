@@ -160,6 +160,8 @@ export function monthSummary({ year, month, records, holidays, today }) {
   let businessDays = 0;
   let annualMinutes = 0;
   let vacationMinutes = 0;
+  // 오늘까지 지나간 D-Day (하루짜리라 날 수로 센다)
+  let ddayDays = 0;
   let filledMinutes = 0;
   let remainingDays = 0;
   // 오늘부터 수정 안 한(기본 기록 그대로인) 근무일: 하루 평균을 나눌 날
@@ -181,6 +183,7 @@ export function monthSummary({ year, month, records, holidays, today }) {
     if (!isDefaultRecord(record, key === dday)) enteredDays += 1;
     if (record?.leave === 'annual') annualMinutes += leaveMinutesOf(record);
     if (record?.leave === 'vacation') vacationMinutes += leaveMinutesOf(record);
+    if (record?.leave === 'dday' && key <= today) ddayDays += 1;
     if (leaveMinutesOf(record) < DAY_MINUTES) workKeys.push(key);
     // 남은 근무일: 오늘 포함 이후 근무일. 하루 연차·휴가와 D-Day는 일하지 않으므로 뺀다
     if (key >= today && !isDayOff(record)) {
@@ -210,7 +213,7 @@ export function monthSummary({ year, month, records, holidays, today }) {
   const phase = keys[keys.length - 1] < today ? 'past' : keys[0] > today ? 'future' : 'now';
 
   return {
-    phase, enteredDays, businessDays, annualMinutes, vacationMinutes, leaveMinutes, requiredMinutes, filledMinutes,
+    phase, enteredDays, businessDays, annualMinutes, vacationMinutes, leaveMinutes, ddayDays, requiredMinutes, filledMinutes,
     overtimeMinutes, currentOvertimeMinutes, todayOvertimeMinutes, remainingDays, openDays, openMinutes, percent, dailyAverage,
   };
 }
@@ -218,12 +221,13 @@ export function monthSummary({ year, month, records, holidays, today }) {
 /**
  * 한 연도(3월~2월) 요약. 달마다 monthSummary와 합계를 낸다.
  * 필수·근무·초과 합계는 이번 달까지의 달 중 직접 입력한 날이 있는 달(counted)만 더한다.
- * 기본값뿐인 달을 더하면 D-Day만큼(달마다 −8:00) 쌓여 실제와 달라지기 때문이다. 연차·휴가는 앞으로 쓸 날도 모두 센다
+ * 기본값뿐인 달을 더하면 D-Day만큼(달마다 −8:00) 쌓여 실제와 달라지기 때문이다. 그 달의 D-Day도 실제로 썼는지 알 수 없어 세지 않는다.
+ * 연차·휴가는 앞으로 쓸 날도 모두 센다
  * @param {number} fy 연도 (2026 = 2026년 3월 ~ 2027년 2월)
  * @param {{records: Record<string, any>, holidays: Map<string,string>, today: string}} p records는 저장된 기록
  */
 export function yearSummary(fy, { records: saved, holidays, today }) {
-  const total = { months: 0, requiredMinutes: 0, filledMinutes: 0, overtimeMinutes: 0, annualMinutes: 0, vacationMinutes: 0 };
+  const total = { months: 0, requiredMinutes: 0, filledMinutes: 0, overtimeMinutes: 0, annualMinutes: 0, vacationMinutes: 0, ddayDays: 0 };
   const months = Array.from({ length: 12 }, (_, i) => {
     const target = addMonths(fy, 3, i);
     const records = monthRecords(target.year, target.month, saved, holidays);
@@ -236,6 +240,7 @@ export function yearSummary(fy, { records: saved, holidays, today }) {
       total.requiredMinutes += s.requiredMinutes;
       total.filledMinutes += s.filledMinutes;
       total.overtimeMinutes += s.overtimeMinutes;
+      total.ddayDays += s.ddayDays;
     }
     return { ...s, ...target, counted };
   });

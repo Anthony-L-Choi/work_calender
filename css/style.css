@@ -116,7 +116,7 @@ button { font: inherit; color: inherit; }
 .weekdays { margin-top: 8px; }
 .weekdays span { text-align: center; font-size: 12px; color: var(--muted); padding: 2px 0 3px; }
 /* 주 수(5·6주)와 상관없이 남는 높이를 주마다 똑같이 나눈다. 누르기 어렵지 않게 칸은 46px 이상 */
-.calendar { --cell-min: 46px; flex: 1 0 auto; grid-auto-rows: minmax(var(--cell-min), 1fr); }
+.calendar { --cell-min: 46px; grid-auto-rows: minmax(var(--cell-min), 1fr); }
 .weekdays .sun { color: var(--red); }
 .weekdays .sat { color: var(--blue); }
 

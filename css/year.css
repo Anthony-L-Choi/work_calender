@@ -19,8 +19,11 @@
   padding: calc(8px + var(--inset-top)) 14px 8px; background: var(--card); border-bottom: 1px solid var(--line);
 }
 .year-bar h2 { margin: 0; font-size: 18px; }
+/* 창 높이에 맞춰 표의 14줄(이름 줄·12달·합계)을 똑같이 나눠, 스크롤 없이 한 화면에 들어가게 한다 */
+.year-dialog[open] { display: flex; flex-direction: column; }
+.year-bar { flex: none; }
 .year-body {
-  max-width: 480px; margin: 0 auto; padding: 10px 12px calc(12px + var(--inset-bottom));
+  flex: 1; width: 100%; max-width: 480px; margin: 0 auto; padding: 10px 12px calc(12px + var(--inset-bottom));
   display: flex; flex-direction: column; gap: 10px;
 }
 .year-nav { display: flex; align-items: center; justify-content: space-between; }
@@ -34,23 +37,26 @@
 .year-cards > div { padding: 7px 4px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); }
 .year-cards dt { color: var(--muted); font-size: 11px; line-height: 15px; }
 .year-cards dd { margin: 0; font-size: 17px; line-height: 23px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.year-cards .leave { color: var(--leave); }
+.year-cards dd { color: var(--leave); }
+
+/* 아주 낮은 화면에서도 누를 수 있게 한 줄은 26px 이상, 태블릿에서 너무 벌어지지 않게 50px 이하 */
+.year-fit { --row: clamp(26px, (100cqh - 2px) / 14, 50px); flex: 1 0 calc(26px * 14 + 2px); container-type: size; }
 
 .year-table {
   width: 100%; table-layout: fixed; border-collapse: separate; border-spacing: 0; overflow: clip;
   border: 1px solid var(--line); border-radius: 12px; background: var(--card); font-size: 13px; font-variant-numeric: tabular-nums;
 }
-.year-table th, .year-table td { height: 34px; padding: 0 5px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; }
+.year-table th, .year-table td { height: var(--row); padding: 0 5px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; }
 .year-table th:first-child { width: 14%; padding: 0; text-align: left; }
 .year-table th:last-child, .year-table td:last-child { padding-right: 8px; }
-.year-table thead th { height: 30px; color: var(--muted); font-size: 12px; font-weight: 600; }
+.year-table thead th { color: var(--muted); font-size: 12px; font-weight: 600; }
 .year-table thead th:first-child, .year-table tfoot th:first-child { padding-left: 8px; }
 .year-table tbody tr { cursor: pointer; }
-.year-table tbody button { width: 100%; height: 34px; padding: 0 0 0 8px; border: 0; background: none; font-weight: 700; text-align: left; cursor: pointer; }
-.year-table tfoot th, .year-table tfoot td { height: 38px; border-top: 1px solid var(--dash); border-bottom: 0; font-weight: 700; }
+.year-table tbody button { width: 100%; height: calc(var(--row) - 1px); padding: 0 0 0 8px; border: 0; background: none; font-weight: 700; text-align: left; cursor: pointer; }
+.year-table tfoot th, .year-table tfoot td { border-top: 1px solid var(--dash); border-bottom: 0; font-weight: 700; }
 .year-table .now { background: var(--primary-soft); }
 .year-table .now button { color: var(--blue); }
 .year-table .none td, .year-table .none:not(.now) button { color: var(--muted); font-weight: 400; }
 .year-table td.leave, .year-table .none td.leave { color: var(--leave); }
-.year-cards .plus, .year-table tr:not(.none) .plus { color: var(--blue); }
-.year-cards .minus, .year-table tr:not(.none) .minus { color: var(--red); }
+.year-table tr:not(.none) .plus { color: var(--blue); }
+.year-table tr:not(.none) .minus { color: var(--red); }

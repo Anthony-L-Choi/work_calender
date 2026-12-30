@@ -19,7 +19,7 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 /**
- * 4x4 홈 화면 위젯: 위에 이번 달 요약(월·필수·초과, 하루 평균), 가운데 달력, 맨 아래 고른 날(기본 오늘)의 상세.
+ * 4x4 홈 화면 위젯: 위에 이번 달 요약(월·필수·하루 평균, 어제까지·오늘까지·예상 초과), 가운데 달력, 맨 아래 고른 날(기본 오늘)의 상세.
  * 근무일 칸을 한 번 누르면 그날을 고르고(앱을 열지 않고 다시 그린다), 고른 칸을 또 누르거나 상세 칸을 누르면
  * 앱에서 그날 입력 시트를 연다. 연·월 제목은 앱을 열고, 그 밖의 빈 곳·주말·공휴일은 오늘로 돌아간다.
  * 계산은 하지 않고 앱(js/widget.js)이 넘긴 글자를 그린다. 30분마다 다시 그려 날짜가 바뀌면 그날 줄을 고른다.
@@ -35,6 +35,7 @@ public class WorkWidget extends AppWidgetProvider {
     /** 위젯 크기에 따라 키우는 글씨: {뷰 id, 4x4일 때 sp} (달력 칸 글씨는 fill에서) */
     private static final int[][] TEXT_SIZES = {
         {R.id.widget_title, 16}, {R.id.widget_current_label, 12}, {R.id.widget_current, 18},
+        {R.id.widget_today_over_label, 12}, {R.id.widget_today_over, 18},
         {R.id.widget_overtime_label, 12}, {R.id.widget_overtime, 18},
         {R.id.widget_required, 12}, {R.id.widget_average, 12},
         {R.id.widget_wd0, 11}, {R.id.widget_wd1, 11}, {R.id.widget_wd2, 11}, {R.id.widget_wd3, 11},
@@ -118,19 +119,11 @@ public class WorkWidget extends AppWidgetProvider {
             PendingIntent reset, float scale) throws JSONException {
         String today = new SimpleDateFormat("yyyy-MM-dd", Locale.US).format(new Date());
         views.setTextViewText(R.id.widget_title, data.getString("title"));
-        // 현재 초과(어제까지)는 날짜마다 미리 계산되어 있어 오늘 값을 고른다
-        JSONObject current = data.optJSONObject("current");
-        JSONObject now = current == null ? null : current.optJSONObject(today);
-        views.setTextViewText(R.id.widget_current,
-                now == null ? context.getString(R.string.widget_dash) : now.getString("text"));
-        int nowSign = now == null ? 0 : now.getInt("sign");
-        setTextColor(context, views, R.id.widget_current,
-                nowSign > 0 ? R.color.widget_blue : nowSign < 0 ? R.color.widget_red : R.color.widget_text);
-        views.setTextViewText(R.id.widget_overtime, data.getString("overtime"));
-        int sign = data.getInt("overtimeSign");
-        setTextColor(context, views, R.id.widget_overtime,
-                sign > 0 ? R.color.widget_blue : sign < 0 ? R.color.widget_red : R.color.widget_text);
-        // 둘째 줄: 왼쪽 필수, 오른쪽 그날의 남은 근무일·하루 평균.
+        // 어제까지·오늘까지 초과는 날짜마다 미리 계산되어 있어 오늘 값을 고른다
+        showDaily(context, views, R.id.widget_current, data.optJSONObject("current"), today);
+        showDaily(context, views, R.id.widget_today_over, data.optJSONObject("todayOver"), today);
+        showSigned(context, views, R.id.widget_overtime, data.getString("overtime"), data.getInt("overtimeSign"));
+        // 첫 줄: 왼쪽 필수, 오른쪽 그날의 남은 근무일·하루 평균.
         // 달이 바뀌었는데 앱을 아직 안 열었으면 지난달 값이므로 앱을 열라고 알린다
         String daily = data.getJSONObject("daily").optString(today, null);
         views.setTextViewText(R.id.widget_required,
@@ -183,6 +176,21 @@ public class WorkWidget extends AppWidgetProvider {
             row.addView(R.id.widget_row, cell);
             if (i % 7 == 6) views.addView(R.id.widget_calendar, row);
         }
+    }
+
+    /** 날짜별로 계산해 둔 초과 중 오늘 값. 없으면(달이 바뀐 뒤 앱을 열지 않음) — */
+    private static void showDaily(Context context, RemoteViews views, int viewId, JSONObject days, String today)
+            throws JSONException {
+        JSONObject value = days == null ? null : days.optJSONObject(today);
+        if (value == null) showSigned(context, views, viewId, context.getString(R.string.widget_dash), 0);
+        else showSigned(context, views, viewId, value.getString("text"), value.getInt("sign"));
+    }
+
+    /** 초과(파랑)·부족(빨강) 값 */
+    private static void showSigned(Context context, RemoteViews views, int viewId, String text, int sign) {
+        views.setTextViewText(viewId, text);
+        setTextColor(context, views, viewId,
+                sign > 0 ? R.color.widget_blue : sign < 0 ? R.color.widget_red : R.color.widget_text);
     }
 
     private static JSONObject findCell(JSONArray cells, String date) throws JSONException {

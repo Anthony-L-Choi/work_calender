@@ -65,12 +65,9 @@ function render() {
   prevButton.disabled = fy <= thisFy - 1;
   nextButton.disabled = fy >= thisFy + 1;
 
-  const none = total.months === 0;
-  $('year-over').textContent = none ? '—' : formatSignedMinutes(total.overtimeMinutes);
-  $('year-over').className = tone(total.overtimeMinutes);
-  $('year-over-label').textContent = none ? '누적 초과' : `누적 초과 (${total.months}개월)`;
   $('year-leave').textContent = formatLeave(total.annualMinutes, '개');
   $('year-vacation').textContent = formatLeave(total.vacationMinutes, '일');
+  $('year-dday').textContent = `${total.ddayDays}일`;
 
   $('year-rows').replaceChildren(...months.map(monthRow));
   const sum = el('tr', '');

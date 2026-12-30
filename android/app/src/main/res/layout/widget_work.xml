@@ -7,31 +7,35 @@
     android:layout_height="match_parent"
     android:background="@drawable/widget_bg"
     android:orientation="vertical"
-    android:padding="14dp">
+    android:paddingBottom="10dp"
+    android:paddingEnd="14dp"
+    android:paddingStart="14dp"
+    android:paddingTop="10dp">
 
-    <!-- 1단: 요약. 옅은 파랑 띠(widget_band)로 감싸 달력과 경계를 나눈다. 첫 줄은 월 제목, 현재(어제까지)·예상(이번 달) 초과, 둘째 줄은 왼쪽 필수, 오른쪽 남은 근무일·하루 평균 -->
+    <!-- 1단: 요약. 옅은 파랑 띠(widget_band)로 감싸 달력과 경계를 나눈다. 첫 줄은 월 제목·필수와 오른쪽 남은 근무일·하루 평균,
+         그 아래 세 칸은 앱 요약과 같은 어제까지·오늘까지·예상(이번 달) 초과 -->
     <LinearLayout
         android:id="@+id/widget_summary"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:background="@drawable/widget_band"
         android:orientation="vertical"
-        android:paddingBottom="6dp"
+        android:paddingBottom="5dp"
         android:paddingEnd="10dp"
         android:paddingStart="10dp"
-        android:paddingTop="6dp">
+        android:paddingTop="5dp">
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:gravity="center_vertical"
         android:orientation="horizontal">
 
         <TextView
             android:id="@+id/widget_title"
-            android:layout_width="0dp"
+            android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_weight="1"
+            android:layout_marginEnd="6dp"
+            android:includeFontPadding="false"
             android:maxLines="1"
             android:text="@string/widget_label"
             android:textColor="@color/widget_text"
@@ -39,56 +43,12 @@
             android:textStyle="bold" />
 
         <TextView
-            android:id="@+id/widget_current_label"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginEnd="4dp"
-            android:text="@string/widget_current"
-            android:textColor="@color/widget_muted"
-            android:textSize="12sp" />
-
-        <TextView
-            android:id="@+id/widget_current"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginEnd="10dp"
-            android:text="@string/widget_dash"
-            android:textColor="@color/widget_text"
-            android:textSize="18sp"
-            android:textStyle="bold" />
-
-        <TextView
-            android:id="@+id/widget_overtime_label"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginEnd="4dp"
-            android:text="@string/widget_overtime"
-            android:textColor="@color/widget_muted"
-            android:textSize="12sp" />
-
-        <TextView
-            android:id="@+id/widget_overtime"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="@string/widget_dash"
-            android:textColor="@color/widget_text"
-            android:textSize="18sp"
-            android:textStyle="bold" />
-    </LinearLayout>
-
-    <!-- 둘째 줄: 왼쪽 필수, 오른쪽 정렬로 남은 근무일·하루 평균 -->
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="2dp"
-        android:orientation="horizontal">
-
-        <TextView
             android:id="@+id/widget_required"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:ellipsize="end"
+            android:includeFontPadding="false"
             android:maxLines="1"
             android:textColor="@color/widget_muted"
             android:textSize="12sp" />
@@ -99,9 +59,105 @@
             android:layout_height="wrap_content"
             android:layout_marginStart="6dp"
             android:gravity="end"
+            android:includeFontPadding="false"
             android:maxLines="1"
             android:textColor="@color/widget_muted"
             android:textSize="12sp" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="3dp"
+        android:baselineAligned="false"
+        android:orientation="horizontal">
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:gravity="center_horizontal"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/widget_current_label"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:text="@string/widget_current"
+                android:textColor="@color/widget_muted"
+                android:textSize="12sp" />
+
+            <TextView
+                android:id="@+id/widget_current"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:text="@string/widget_dash"
+                android:textColor="@color/widget_text"
+                android:textSize="18sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:gravity="center_horizontal"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/widget_today_over_label"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:text="@string/widget_today_over"
+                android:textColor="@color/widget_muted"
+                android:textSize="12sp" />
+
+            <TextView
+                android:id="@+id/widget_today_over"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:text="@string/widget_dash"
+                android:textColor="@color/widget_text"
+                android:textSize="18sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:gravity="center_horizontal"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/widget_overtime_label"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:text="@string/widget_overtime"
+                android:textColor="@color/widget_muted"
+                android:textSize="12sp" />
+
+            <TextView
+                android:id="@+id/widget_overtime"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:text="@string/widget_dash"
+                android:textColor="@color/widget_text"
+                android:textSize="18sp"
+                android:textStyle="bold" />
+        </LinearLayout>
     </LinearLayout>
     </LinearLayout>
 
@@ -109,7 +165,7 @@
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
+        android:layout_marginTop="6dp"
         android:orientation="horizontal">
 
         <TextView android:id="@+id/widget_wd0" style="@style/WidgetWeekday" android:text="일" android:textColor="@color/widget_red" />
@@ -132,7 +188,7 @@
     <FrameLayout
         android:layout_width="match_parent"
         android:layout_height="1dp"
-        android:layout_marginTop="6dp"
+        android:layout_marginTop="4dp"
         android:background="@color/widget_line" />
 
     <LinearLayout
@@ -141,7 +197,7 @@
         android:layout_height="wrap_content"
         android:gravity="center_vertical"
         android:orientation="horizontal"
-        android:paddingTop="6dp">
+        android:paddingTop="5dp">
 
         <!-- 왼쪽 두 줄: 날짜·출퇴근 시각, 제외·휴게 (둘째 줄이 비어도 높이는 같게 한 줄을 남긴다) -->
         <LinearLayout
@@ -154,6 +210,7 @@
                 android:id="@+id/widget_detail_info"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:includeFontPadding="false"
                 android:ellipsize="end"
                 android:maxLines="1"
                 android:textColor="@color/widget_text"
@@ -163,6 +220,7 @@
                 android:id="@+id/widget_detail_sub"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:includeFontPadding="false"
                 android:ellipsize="end"
                 android:lines="1"
                 android:maxLines="1"
@@ -174,6 +232,7 @@
             android:id="@+id/widget_detail_right"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:includeFontPadding="false"
             android:layout_marginStart="6dp"
             android:maxLines="1"
             android:textColor="@color/widget_text"
@@ -184,6 +243,7 @@
             android:id="@+id/widget_detail_edit"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:includeFontPadding="false"
             android:layout_marginStart="6dp"
             android:text="@string/widget_edit"
             android:textColor="@color/widget_muted"

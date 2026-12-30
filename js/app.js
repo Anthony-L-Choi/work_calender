@@ -1,10 +1,8 @@
 // 메인 화면: 요약 카드, 한 달 달력, 달력 아래 입력 시트. 처음엔 이번 달을 보여주고 앞뒤 1년까지 옮길 수 있다
-import { fiscalYear, formatMinutes, monthIndex, monthKeys, parseKey, todayKey, weekdayOf } from './date.js';
+import { addMonths, fiscalYear, monthIndex, monthKeys, parseKey, todayKey } from './date.js';
 import { BUILTIN_HOLIDAYS } from './holidays.js';
-import {
-  dDayKey, dayTone, holidayMap, isBusinessDay, isDefaultRecord, leaveLabel, leaveMinutesOf, monthRecords, monthSummary, recordMinutes,
-  yearSummary,
-} from './calc.js';
+import { dDayKey, holidayMap, isBusinessDay, monthRecords, monthSummary, yearSummary } from './calc.js';
+import { monthCells } from './calendar.js';
 import { loadData } from './store.js';
 import { leaveSheet, openSheet, showSheetMessage } from './sheet.js';
 import { openSettings, refreshSettings } from './settings.js';
@@ -12,7 +10,8 @@ import { onOpenDate, pushWidget } from './widget.js';
 import { initViewport, syncSize } from './viewport.js';
 import { initTips } from './tips.js';
 import { renderSummary } from './summary.js';
-import { inRange, initMonths, renderMonthHead } from './months.js';
+import { inRange, initMonths, renderMonthHead, step } from './months.js';
+import { initSwipe, slide } from './swipe.js';
 import { initBackup } from './backup-view.js';
 import { initYear } from './year.js';
 
@@ -46,7 +45,7 @@ function render() {
   renderMonthHead(view, now);
   const year = yearSummary(fiscalYear(view.year, view.month), { records: saved, holidays, today }).total;
   renderSummary(monthSummary({ ...view, records, holidays, today }), year);
-  renderCalendar(view, records, holidays, today);
+  $('calendar').replaceChildren(...monthCells(view, { records, holidays, today, onSelect: select }));
   syncSize();
   // 설정에서 휴일을 더해 띄운 날짜가 휴일이 되면 다시 고른다
   if (selected && !isBusinessDay(selected, holidays)) selectFirst();
@@ -55,74 +54,45 @@ function render() {
   pushWidget({ ...now, records: monthRecords(now.year, now.month, saved, holidays), holidays, today });
 }
 
-/** 그 달로 옮겨 다시 그리고 then을 한다. 저장하지 않은 변경이 있으면 시트가 먼저 묻는다 */
+/** 그 달로 미끄러지며 옮겨 다시 그리고 then을 한다. 저장하지 않은 변경이 있으면 시트가 먼저 묻는다 */
 function goMonth(target, then = selectFirst) {
   leaveSheet(() => {
-    moved = monthIndex(target) === monthIndex(thisMonth()) ? null : { year: target.year, month: target.month };
-    render();
-    then();
+    slide(Math.sign(monthIndex(target) - monthIndex(moved ?? thisMonth())), () => {
+      moved = monthIndex(target) === monthIndex(thisMonth()) ? null : { year: target.year, month: target.month };
+      render();
+      then();
+    });
   });
 }
 
-/** 달을 열 때 처음 띄울 날: 이번 달은 오늘, 다른 달은 첫 근무일 */
+/** 달을 열 때 처음 띄울 날: 이번 달은 오늘(쉬는 날이면 없음), 다른 달은 첫 근무일 @param {YearMonth} view */
+function firstDay(view, holidays) {
+  const today = todayKey();
+  if (monthIndex(view) === monthIndex(thisMonth())) return isBusinessDay(today, holidays) ? today : undefined;
+  return monthKeys(view.year, view.month).find((key) => isBusinessDay(key, holidays));
+}
+
 function selectFirst() {
   if (!moved) {
     selectToday();
     return;
   }
-  const holidays = loadHolidays();
-  const first = monthKeys(moved.year, moved.month).find((key) => isBusinessDay(key, holidays));
+  const first = firstDay(moved, loadHolidays());
   if (first) select(first);
 }
 
-/** @param {YearMonth} view */
-function renderCalendar(view, records, holidays, today) {
-  const grid = $('calendar');
-  grid.replaceChildren();
-  const keys = monthKeys(view.year, view.month);
-  const dday = dDayKey(view.year, view.month, holidays);
-
-  for (let i = 0; i < weekdayOf(keys[0]); i += 1) {
-    grid.append(Object.assign(document.createElement('span'), { className: 'cell empty' }));
-  }
-
-  for (const key of keys) {
-    const wd = weekdayOf(key);
-    const holidayName = holidays.get(key);
-    const record = records[key];
-    const businessDay = isBusinessDay(key, holidays);
-
-    const cell = document.createElement('button');
-    cell.type = 'button';
-    cell.className = 'cell';
-    cell.dataset.date = key;
-    if (wd === 0) cell.classList.add('sun');
-    if (wd === 6) cell.classList.add('sat');
-    if (holidayName) cell.classList.add('holiday');
-    if (key === today) cell.classList.add('today');
-    if (businessDay && isDefaultRecord(record, key === dday)) cell.classList.add('default');
-
-    const lines = [[ 'day', String(parseKey(key).day) ]];
-    if (holidayName) lines.push(['name', holidayName]);
-    // 근무시간은 8h(시간연차·휴가를 썼으면 그만큼 뺀 시간)보다 많으면 파랑, 적으면 빨강
-    if (businessDay && record?.start && record?.end) {
-      const minutes = recordMinutes(record);
-      lines.push([`work ${dayTone(minutes, leaveMinutesOf(record))}`, formatMinutes(minutes)]);
-    }
-    if (businessDay && record?.leave) lines.push(['leave', leaveLabel(record)]);
-    for (const [cls, text] of lines) {
-      cell.append(Object.assign(document.createElement('span'), { className: cls, textContent: text }));
-    }
-
-    // 주말·휴일은 누를 수 없다
-    if (businessDay) {
-      cell.addEventListener('click', () => select(key));
-    } else {
-      cell.disabled = true;
-      cell.classList.add('off');
-    }
-    grid.append(cell);
-  }
+/** 달을 밀 때 옆에 붙어 오는 달. 볼 수 있는 달이 아니면 null @param {number} delta */
+function neighbor(delta) {
+  const view = moved ?? thisMonth();
+  const target = addMonths(view.year, view.month, delta);
+  if (!inRange(target)) return null;
+  const holidays = loadHolidays();
+  const pane = Object.assign(document.createElement('div'), { className: 'calendar' });
+  pane.append(...monthCells(target, {
+    records: monthRecords(target.year, target.month, loadData().records, holidays),
+    holidays, today: todayKey(), picked: firstDay(target, holidays),
+  }));
+  return pane;
 }
 
 /** 시트에 그 근무일을 띄운다. 실제로 바뀌면(저장 안 한 변경을 묻는 동안은 아직) 칸 테두리를 옮긴다 */
@@ -180,6 +150,7 @@ if ('serviceWorker' in navigator && !('Capacitor' in window)) {
 if (history.state) history.replaceState(null, '');
 
 initMonths({ onMove: goMonth });
+initSwipe({ neighbor, onStep: step });
 initYear({ onMove: goMonth, currentView: () => moved ?? thisMonth() });
 initBackup({
   onReplace: () => {
