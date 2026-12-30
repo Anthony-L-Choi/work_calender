@@ -6,7 +6,7 @@ const KEY = 'workcal.v1';
 const VERSION = 2;
 
 function empty() {
-  return { version: VERSION, records: {}, customHolidays: [], hireDate: null, backupDate: null };
+  return { version: VERSION, records: {}, customHolidays: [], backupDate: null };
 }
 
 /**
@@ -31,7 +31,11 @@ function migrate(data) {
 export function loadData() {
   try {
     const parsed = JSON.parse(localStorage.getItem(KEY) ?? 'null');
-    if (parsed && (parsed.version === 1 || parsed.version === VERSION)) return migrate({ ...empty(), ...parsed });
+    if (parsed && (parsed.version === 1 || parsed.version === VERSION)) {
+      // 1.0.43까지 쓰던 입사일은 더 쓰지 않는다. 다음에 저장할 때 저장소에서도 빠진다
+      delete parsed.hireDate;
+      return migrate({ ...empty(), ...parsed });
+    }
   } catch {
     // 깨진 값은 빈 데이터로 시작한다
   }
@@ -48,17 +52,12 @@ export function getRecord(date) {
 
 /**
  * 같은 날짜의 기록을 통째로 덮어쓴다.
- * @param {{date: string, start: string|null, end: string|null, excludeMinutes: number|null, leave: string|null}} input
+ * @param {{date: string, start: string|null, end: string|null, excludeMinutes: number|null, leave: string|null, leaveMinutes: number|null}} input
  */
-export function saveRecord({ date, start, end, excludeMinutes, leave }) {
+export function saveRecord({ date, start, end, excludeMinutes, leave, leaveMinutes }) {
   const data = loadData();
-  data.records[date] = { date, start, end, excludeMinutes, leave, updatedAt: localIso() };
+  data.records[date] = { date, start, end, excludeMinutes, leave, leaveMinutes, updatedAt: localIso() };
   saveData(data);
-}
-
-/** 연차를 계산할 입사일. null이면 계산하지 않는다 @param {string|null} hireDate */
-export function saveHireDate(hireDate) {
-  saveData({ ...loadData(), hireDate });
 }
 
 /** 마지막으로 백업한 날 @param {string} backupDate */

@@ -88,6 +88,16 @@ export function formatMinutes(total) {
   return `${Math.floor(total / 60)}:${pad(total % 60)}`;
 }
 
+/**
+ * 연차·휴가 시간(분) → '2개 3시간'. 8시간을 1로 올려 센다. 0이면 '0개'
+ * @param {number} minutes @param {string} unit 8시간의 단위 (연차 '개', 휴가 '일') @param {string} hourUnit 표처럼 좁은 곳은 'h'
+ */
+export function formatLeave(minutes, unit, hourUnit = '시간') {
+  const days = Math.floor(minutes / 480);
+  const hours = (minutes % 480) / 60;
+  return [days > 0 || hours === 0 ? `${days}${unit}` : '', hours > 0 ? `${hours}${hourUnit}` : ''].filter(Boolean).join(' ');
+}
+
 /** 로컬 시간대 오프셋을 붙인 ISO 8601 (예: 2026-10-06T18:41:02+09:00) */
 export function localIso(now = new Date()) {
   const offset = -now.getTimezoneOffset();

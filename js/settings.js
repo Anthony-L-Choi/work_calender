@@ -1,9 +1,8 @@
-// 설정 화면: 연차(leave-view.js), 백업(backup-view.js), 사용자 휴일. 라우터 없이 섹션 show/hide로 전환한다.
+// 설정 화면: 백업(backup-view.js), 사용자 휴일. 라우터 없이 섹션 show/hide로 전환한다.
 // 내장 공휴일은 항상 휴일로 계산하므로 고르지 않고, 데이터가 들어 있는 기간만 알려준다
 import { addCustomHoliday, loadData, removeCustomHoliday } from './store.js';
 import { daysInMonth, monthIndex, pad, parseKey, toKey, todayKey, viewRange } from './date.js';
 import { HOLIDAY_RANGE } from './holidays.js';
-import { renderLeavePanel } from './leave-view.js';
 import { renderBackupPanel } from './backup-view.js';
 
 const $ = (id) => document.getElementById(id);
@@ -106,7 +105,6 @@ function renderHolidayRange() {
 /** 저장 데이터가 바뀐 뒤 설정 화면을 다시 그린다 */
 export function refreshSettings() {
   render();
-  renderLeavePanel();
 }
 
 function changed(action) {

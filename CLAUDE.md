@@ -39,7 +39,7 @@
 - backlog.json은 Read/Edit/Write나 셸로 직접 열거나 고치지 않고 `tools/backlog.mjs`의 list/show/set/edit/add/validate로만 다룬다.
 - 작업을 시작하면 `set <id> in_progress`, 끝나면 summary 조건을 브라우저에서 확인한 뒤 `set <id> done`으로 바꾼다.
 - 외부 DB나 서버를 붙이지 않는다. 데이터는 `localStorage`의 `workcal.v1` 키에만 저장한다.
-- 저장 데이터의 필드 이름은 SPEC.md §4(`date`, `start`, `end`, `excludeMinutes`, `leave`, `updatedAt`)와 정확히 같아야 한다.
+- 저장 데이터의 필드 이름은 SPEC.md §4(`date`, `start`, `end`, `excludeMinutes`, `leave`, `leaveMinutes`, `updatedAt`)와 정확히 같아야 한다.
 - 앱 코드(`js/`, `sw.js`)는 외부 라이브러리와 빌드 도구 없이 브라우저 표준 기능만 쓴다.
 - 날짜 문자열은 로컬 시간 기준으로 만들고 `toISOString()`으로 만들지 않는다.
 - 근무시간 계산은 분 단위 정수로 하고 `js/calc.js`의 순수 함수로만 한다.

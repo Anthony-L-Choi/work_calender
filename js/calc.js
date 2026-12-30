@@ -7,8 +7,9 @@ export const DEFAULT_START_MINUTES = 8 * 60;
 export const DEFAULT_EXCLUDE_MINUTES = 0;
 // 자동 휴게: 머문 시간(퇴근 − 출근, 제외를 빼기 전)이 기준 이상이면 그만큼 뺀다. 긴 기준부터 본다
 const BREAK_RULES = [{ from: 9 * 60, minutes: 60 }, { from: 4 * 60 + 30, minutes: 30 }];
-// annual: 필수 시간에서 8h를 뺀다. dday: 근무 0이지만 필수 시간은 그대로다
-export const LEAVE_LABELS = { annual: '연차', dday: 'D-Day' };
+// annual·vacation: 쓴 시간(leaveMinutes)만큼 필수 시간을 뺀다. 연차는 8시간을 1개로 세고, 휴가는 연차 개수에 넣지 않는다.
+// dday: 근무 0이지만 필수 시간은 그대로다
+export const LEAVE_LABELS = { annual: '연차', vacation: '휴가', dday: 'D-Day' };
 // D-Day 날짜의 기본 기록: 근무 시각 없이 D-Day로 둔다
 export const DDAY_RECORD = { start: null, end: null, excludeMinutes: null, leave: 'dday' };
 
@@ -64,10 +65,31 @@ export function workMinutes(start, end, excludeMinutes = 0) {
 
 /**
  * 하루 필수 8시간을 채우는 퇴근 시각(분) = 출근 + 8h + 휴게(8h면 1h) + 제외 시간.
+ * 연차·휴가를 몇 시간 썼으면 8h에서 그만큼 뺀 근무시간이 되는 가장 이른 시각이다 (2시간 → 08:00~14:30, 휴게 0:30).
  * 하루를 넘으면 23:59로 맞춘다
  */
-export function requiredEndMinutes(startMinutes, excludeMinutes) {
-  return Math.min(24 * 60 - 1, startMinutes + DAY_MINUTES + 60 + excludeMinutes);
+export function requiredEndMinutes(startMinutes, excludeMinutes, leaveMinutes = 0) {
+  const stay = DAY_MINUTES - leaveMinutes + excludeMinutes;
+  const rest = leaveMinutes === 0 ? 60 : [0, 30, 60].find((minutes) => breakMinutes(stay + minutes) === minutes) ?? 60;
+  return Math.min(24 * 60 - 1, startMinutes + stay + rest);
+}
+
+/**
+ * 그날 쓴 연차·휴가 시간(분). 시간이 없는 연차(예전 기록)는 하루 8시간이다. D-Day는 필수 시간이 줄지 않으므로 0
+ * @param {{leave?: string|null, leaveMinutes?: number|null}|null|undefined} record
+ */
+export function leaveMinutesOf(record) {
+  return record?.leave === 'annual' || record?.leave === 'vacation' ? record.leaveMinutes ?? DAY_MINUTES : 0;
+}
+
+/** 달력·위젯에 보일 이름: '연차'·'휴가'·'D-Day', 몇 시간만 썼으면 '연차 2h' */
+export function leaveLabel(record) {
+  return LEAVE_LABELS[record.leave] + (isDayOff(record) ? '' : ` ${leaveMinutesOf(record) / 60}h`);
+}
+
+/** 하루를 통째로 쉬어 근무 시각이 없는 날: D-Day이거나 연차·휴가 8시간 */
+export function isDayOff(record) {
+  return record?.leave === 'dday' || leaveMinutesOf(record) >= DAY_MINUTES;
 }
 
 /** 기본 근무 시각: 출근 08:00, 퇴근 17:00, 제외 0분 (휴게 1h를 빼면 일 근무 8:00) */
@@ -118,9 +140,10 @@ export function monthRecords(year, month, records, holidays) {
   return filled;
 }
 
-/** 하루 근무시간을 8h와 비교: 많으면 over, 적으면 under, 같으면 even (달력·위젯 글자색) */
-export function dayTone(minutes) {
-  return minutes > DAY_MINUTES ? 'over' : minutes < DAY_MINUTES ? 'under' : 'even';
+/** 하루 근무시간을 8h(연차·휴가를 몇 시간 썼으면 그만큼 뺀 시간)와 비교: 많으면 over, 적으면 under, 같으면 even (달력·위젯 글자색) */
+export function dayTone(minutes, leaveMinutes = 0) {
+  const target = DAY_MINUTES - leaveMinutes;
+  return minutes > target ? 'over' : minutes < target ? 'under' : 'even';
 }
 
 /** 주 40시간 기준 월 상한 = 40h ÷ 7 × 월 일수. 분 단위로 올림한다 (31일 → 177:09) */
@@ -135,7 +158,8 @@ export function weeklyCapMinutes(daysInMonth) {
  */
 export function monthSummary({ year, month, records, holidays, today }) {
   let businessDays = 0;
-  let annualDays = 0;
+  let annualMinutes = 0;
+  let vacationMinutes = 0;
   let filledMinutes = 0;
   let remainingDays = 0;
   // 오늘부터 수정 안 한(기본 기록 그대로인) 근무일: 하루 평균을 나눌 날
@@ -145,7 +169,7 @@ export function monthSummary({ year, month, records, holidays, today }) {
   let enteredDays = 0;
   const keys = monthKeys(year, month);
   const dday = dDayKey(year, month, holidays);
-  /** @type {string[]} 연차가 아닌 근무일 (현재 초과의 그날 몫을 나눌 날) */
+  /** @type {string[]} 하루 연차·휴가가 아닌 근무일 (현재 초과의 그날 몫을 나눌 날) */
   const workKeys = [];
 
   for (const key of keys) {
@@ -155,10 +179,11 @@ export function monthSummary({ year, month, records, holidays, today }) {
     filledMinutes += recordMinutes(record);
     businessDays += 1;
     if (!isDefaultRecord(record, key === dday)) enteredDays += 1;
-    if (record?.leave === 'annual') annualDays += 1;
-    else workKeys.push(key);
-    // 남은 근무일: 오늘 포함 이후 근무일. 연차·D-Day는 일하지 않으므로 뺀다
-    if (key >= today && !record?.leave) {
+    if (record?.leave === 'annual') annualMinutes += leaveMinutesOf(record);
+    if (record?.leave === 'vacation') vacationMinutes += leaveMinutesOf(record);
+    if (leaveMinutesOf(record) < DAY_MINUTES) workKeys.push(key);
+    // 남은 근무일: 오늘 포함 이후 근무일. 하루 연차·휴가와 D-Day는 일하지 않으므로 뺀다
+    if (key >= today && !isDayOff(record)) {
       remainingDays += 1;
       if (isUntouched(record)) {
         openDays += 1;
@@ -167,13 +192,15 @@ export function monthSummary({ year, month, records, holidays, today }) {
     }
   }
 
-  // 필수 = min(근무일 × 8h, 40h ÷ 7 × 월 일수(분 올림)) − 연차일수 × 8h
-  const leaveMinutes = annualDays * DAY_MINUTES;
+  // 필수 = min(근무일 × 8h, 40h ÷ 7 × 월 일수(분 올림)) − 연차·휴가 시간
+  const leaveMinutes = annualMinutes + vacationMinutes;
   const baseMinutes = Math.min(businessDays * DAY_MINUTES, weeklyCapMinutes(keys.length));
   const requiredMinutes = Math.max(0, baseMinutes - leaveMinutes);
   // 예상 초과 = 채운 시간 − 필수 시간 (음수면 부족). 남은 날의 기본 기록 8h도 채운 시간에 들어 있다
   const overtimeMinutes = filledMinutes - requiredMinutes;
-  const currentOvertimeMinutes = currentOvertime(workKeys, records, today, businessDays * DAY_MINUTES - baseMinutes);
+  const capCut = businessDays * DAY_MINUTES - baseMinutes;
+  const currentOvertimeMinutes = currentOvertime(workKeys, records, (key) => key < today, capCut);
+  const todayOvertimeMinutes = currentOvertime(workKeys, records, (key) => key <= today, capCut);
   const percent = requiredMinutes === 0 ? 100 : Math.floor((filledMinutes / requiredMinutes) * 100);
   // 하루 평균 = (필수 − 수정 안 한 날을 뺀 채운 시간) ÷ 오늘부터 수정 안 한 근무일. 분 단위 올림, 0 미만은 0
   const dailyAverage = openDays === 0
@@ -183,26 +210,27 @@ export function monthSummary({ year, month, records, holidays, today }) {
   const phase = keys[keys.length - 1] < today ? 'past' : keys[0] > today ? 'future' : 'now';
 
   return {
-    phase, enteredDays, businessDays, annualDays, leaveMinutes, requiredMinutes, filledMinutes,
-    overtimeMinutes, currentOvertimeMinutes, remainingDays, openDays, openMinutes, percent, dailyAverage,
+    phase, enteredDays, businessDays, annualMinutes, vacationMinutes, leaveMinutes, requiredMinutes, filledMinutes,
+    overtimeMinutes, currentOvertimeMinutes, todayOvertimeMinutes, remainingDays, openDays, openMinutes, percent, dailyAverage,
   };
 }
 
 /**
  * 한 연도(3월~2월) 요약. 달마다 monthSummary와 합계를 낸다.
  * 필수·근무·초과 합계는 이번 달까지의 달 중 직접 입력한 날이 있는 달(counted)만 더한다.
- * 기본값뿐인 달을 더하면 D-Day만큼(달마다 −8:00) 쌓여 실제와 달라지기 때문이다. 연차는 앞으로 쓸 날도 모두 센다
+ * 기본값뿐인 달을 더하면 D-Day만큼(달마다 −8:00) 쌓여 실제와 달라지기 때문이다. 연차·휴가는 앞으로 쓸 날도 모두 센다
  * @param {number} fy 연도 (2026 = 2026년 3월 ~ 2027년 2월)
  * @param {{records: Record<string, any>, holidays: Map<string,string>, today: string}} p records는 저장된 기록
  */
 export function yearSummary(fy, { records: saved, holidays, today }) {
-  const total = { months: 0, requiredMinutes: 0, filledMinutes: 0, overtimeMinutes: 0, annualDays: 0 };
+  const total = { months: 0, requiredMinutes: 0, filledMinutes: 0, overtimeMinutes: 0, annualMinutes: 0, vacationMinutes: 0 };
   const months = Array.from({ length: 12 }, (_, i) => {
     const target = addMonths(fy, 3, i);
     const records = monthRecords(target.year, target.month, saved, holidays);
     const s = monthSummary({ ...target, records, holidays, today });
     const counted = s.phase !== 'future' && s.enteredDays > 0;
-    total.annualDays += s.annualDays;
+    total.annualMinutes += s.annualMinutes;
+    total.vacationMinutes += s.vacationMinutes;
     if (counted) {
       total.months += 1;
       total.requiredMinutes += s.requiredMinutes;
@@ -215,22 +243,22 @@ export function yearSummary(fy, { records: saved, holidays, today }) {
 }
 
 /**
- * 현재 초과 = 어제까지 근무일의 (근무시간 − 그날 몫) 합. 그날 몫은 8h에서, 주 40시간 상한으로 준 시간을
- * 연차 아닌 근무일에 분 단위로 고르게 나눠 뺀 값이다. 몫을 모두 더하면 필수 시간과 같아 월말에는 예상 초과와 같다
- * @param {string[]} workKeys 연차가 아닌 근무일 (날짜순)
+ * 어제(또는 오늘)까지의 초과 = 그때까지 근무일의 (근무시간 − 그날 몫) 합. 그날 몫은 8h에서, 그날 쓴 연차·휴가 시간과
+ * 주 40시간 상한으로 준 시간을 근무일에 분 단위로 고르게 나눈 값을 뺀 것이다. 몫을 모두 더하면 필수 시간과 같아 월말에는 예상 초과와 같다
+ * @param {string[]} workKeys 하루 연차·휴가가 아닌 근무일 (날짜순)
  * @param {Record<string, any>} records
- * @param {string} today 이 날 전까지만 센다
+ * @param {(key: string) => boolean} counts 셀 날인지
  * @param {number} capCutMinutes 근무일 × 8h − 상한을 적용한 기준 시간
  * @returns {number|null} 지난 근무일이 없으면 null
  */
-export function currentOvertime(workKeys, records, today, capCutMinutes) {
+export function currentOvertime(workKeys, records, counts, capCutMinutes) {
   const n = workKeys.length;
   /** @type {number|null} */
   let total = null;
   workKeys.forEach((key, i) => {
-    if (key >= today) return;
+    if (!counts(key)) return;
     const share = Math.floor((capCutMinutes * (i + 1)) / n) - Math.floor((capCutMinutes * i) / n);
-    total = (total ?? 0) + recordMinutes(records[key]) - (DAY_MINUTES - share);
+    total = (total ?? 0) + recordMinutes(records[key]) - (DAY_MINUTES - leaveMinutesOf(records[key]) - share);
   });
   return total;
 }

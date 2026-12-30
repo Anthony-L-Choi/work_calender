@@ -10,6 +10,7 @@
   --red: #dc2626;
   --blue: #2563eb;
   --leave: #7c3aed;
+  --leave-soft: #ede9fe;
   /* APK(Android 15+)는 화면을 시스템 바 밑까지 그리므로 그 높이만큼 비운다.
      Capacitor가 넣는 --safe-area-inset-* 를 먼저 쓰고, 없으면 env(), 브라우저에서는 0 */
   --inset-top: var(--safe-area-inset-top, env(safe-area-inset-top, 0px));
@@ -29,6 +30,7 @@
     --red: #f87171;
     --blue: #60a5fa;
     --leave: #c4b5fd;
+    --leave-soft: #352a5c;
   }
 }
 
@@ -136,7 +138,11 @@ button { font: inherit; color: inherit; }
 .cell .day + span { margin-top: auto; }
 .cell span:last-child:not(.day) { margin-bottom: auto; }
 .cell .name { font-size: 9px; color: var(--red); white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
-.cell .leave { font-size: 10px; color: var(--leave); }
+.cell .leave { font-size: 10px; color: var(--leave); white-space: nowrap; letter-spacing: -0.03em; }
+/* 근무시간과 '연차 2h'가 함께 있으면 두 줄을 붙여, 6주 달의 가장 낮은 칸(46px)에도 들어가게 한다 */
+.cell:has(.work + .leave) { padding-bottom: 0; gap: 0; }
+.cell .work:has(+ .leave) { line-height: 13px; }
+.cell .work + .leave { line-height: 11px; }
 .cell .work { font-size: 12px; font-weight: 600; color: var(--text); }
 .cell .work.over { color: var(--blue); }
 .cell .work.under { color: var(--red); }
@@ -172,24 +178,15 @@ button { font: inherit; color: inherit; }
 }
 .sheet-pending .primary { background: var(--primary); border-color: var(--primary); color: #fff; }
 
-/* 제목 줄: 날짜 왼쪽, 연차 체크박스 오른쪽 */
+/* 제목 줄: 날짜 왼쪽, 연차·휴가와 기본값 버튼 오른쪽 */
 .sheet-head { display: flex; align-items: center; justify-content: space-between; margin: 0 0 8px; }
 .sheet .sheet-head h3 { margin: 0; }
-/* 연차·D-Day: 글자 칸을 눌러 켜고 끈다. 체크박스는 숨기고 칸 색으로 상태를 보인다 */
 .leave-checks { display: flex; gap: 6px; }
-.leave-check {
-  position: relative; padding: 5px 12px; border: 1px solid var(--line); border-radius: 999px;
-  background: var(--card); color: var(--muted); font-size: 14px; cursor: pointer; user-select: none;
-}
 /* ↺ 기본값: 연차 옆 동그란 버튼 */
 .reset-btn {
   width: 32px; height: 32px; padding: 0; border: 1px solid var(--line); border-radius: 50%;
   background: var(--card); color: var(--muted); font-size: 16px; cursor: pointer;
 }
-.leave-check[hidden] { display: none; }
-.leave-check input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
-.leave-check:has(input:checked) { background: var(--primary); border-color: var(--primary); color: #fff; font-weight: 600; }
-.leave-check:has(input:focus-visible) { outline: 2px solid var(--primary); outline-offset: 2px; }
 
 /* 출근·퇴근·제외 세 칸을 한 줄에 같은 폭으로 */
 .field-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }

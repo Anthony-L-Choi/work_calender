@@ -63,10 +63,10 @@ async function exportBackup() {
   }
 }
 
-function describe({ records, customHolidays, hireDate }) {
+function describe({ records, customHolidays }) {
   const dates = Object.keys(records).sort();
   const span = dates.length > 0 ? ` (${dates[0]} ~ ${dates[dates.length - 1]})` : '';
-  return `기록 ${dates.length}일${span}, 사용자 휴일 ${customHolidays.length}개, 입사일 ${hireDate ?? '없음'}`;
+  return `기록 ${dates.length}일${span}, 사용자 휴일 ${customHolidays.length}개`;
 }
 
 async function readPicked() {

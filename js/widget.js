@@ -1,7 +1,7 @@
 // APK 홈 화면 위젯과 주고받기. 브라우저(PWA)에는 위젯이 없으므로 아무것도 하지 않는다.
 // 위젯은 계산하지 않고 여기서 만든 글자와 칸 종류를 그대로 그린다 (계산은 calc.js)
 import { formatMinutes, formatSignedMinutes, monthKeys, pad, parseKey, weekdayOf } from './date.js';
-import { LEAVE_LABELS, breakMinutes, dayTone, isBusinessDay, monthSummary, recordMinutes, stayMinutes } from './calc.js';
+import { breakMinutes, dayTone, isBusinessDay, isDayOff, leaveLabel, monthSummary, recordMinutes, stayMinutes } from './calc.js';
 
 const PLUGIN = 'WidgetBridge';
 const cap = /** @type {any} */ (window).Capacitor;
@@ -17,13 +17,13 @@ function cellKind(key, records, holidays) {
 }
 
 /**
- * 날짜 밑 둘째 줄: 근무일은 근무시간, 연차·D-Day는 이름. 주말·휴일은 비운다 (공휴일 이름은 칸이 좁아 넣지 않는다).
+ * 날짜 밑 둘째 줄: 근무일은 근무시간, 연차·휴가·D-Day는 이름(시간으로 썼으면 '연차 2h'). 주말·휴일은 비운다 (공휴일 이름은 칸이 좁아 넣지 않는다).
  * tone은 둘째 줄 색: 8h보다 많으면 over, 적으면 under, 같으면 even
  */
 function cellDetail(key, records, holidays) {
   const record = records[key];
   if (!isBusinessDay(key, holidays) || !record) return { text: '', tone: 'even' };
-  if (record.leave) return { text: LEAVE_LABELS[record.leave], tone: 'leave' };
+  if (record.leave) return { text: leaveLabel(record), tone: 'leave' };
   if (!record.start || !record.end) return { text: '', tone: 'even' };
   const minutes = recordMinutes(record);
   return { text: formatMinutes(minutes), tone: dayTone(minutes) };
@@ -42,13 +42,13 @@ function cellInfo(key, records, holidays) {
   const plain = (info, infoRight = '') => ({ info, infoSub: '', infoRight });
   if (!isBusinessDay(key, holidays)) return plain(`${date} ${holidays.get(key) ?? '쉬는 날'}`);
   const record = records[key];
-  if (record?.leave) return plain(`${date} ${LEAVE_LABELS[record.leave]}`);
+  if (isDayOff(record)) return plain(`${date} ${leaveLabel(record)}`);
   if (!record?.start || !record?.end) return plain(`${date} 미입력`);
   const exclude = record.excludeMinutes ?? 0;
   const rest = breakMinutes(stayMinutes(record.start, record.end));
   return {
     info: `${date} ${record.start}~${record.end}`,
-    infoSub: `휴게 ${formatMinutes(rest)} · 제외 ${formatMinutes(exclude)}`,
+    infoSub: `휴게 ${formatMinutes(rest)} · 제외 ${formatMinutes(exclude)}${record.leave ? ` · ${leaveLabel(record)}` : ''}`,
     infoRight: `근무 ${formatMinutes(recordMinutes(record))}`,
   };
 }

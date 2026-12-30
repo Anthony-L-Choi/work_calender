@@ -1,14 +1,15 @@
 // 백업 파일 만들기와 읽기 순수 함수. DOM과 localStorage에 접근하지 않는다.
 // 파일은 { app, format, exportedAt, data } JSON이고 data는 저장 데이터(SPEC.md §4)와 같은 모양이다
 import { daysInMonth, localIso, parseKey, timeToMinutes, todayKey } from './date.js';
+import { DAY_MINUTES, LEAVE_LABELS, isDayOff } from './calc.js';
 
 const APP = 'workcal';
 const FORMAT = 1;
 const DATA_VERSION = 2;
 
 /** 백업 파일 이름과 내용. 마지막 백업 날짜는 이 기기의 값이라 넣지 않는다 */
-export function makeBackup({ version, records, customHolidays, hireDate }, now = new Date()) {
-  const content = { app: APP, format: FORMAT, exportedAt: localIso(now), data: { version, records, customHolidays, hireDate } };
+export function makeBackup({ version, records, customHolidays }, now = new Date()) {
+  const content = { app: APP, format: FORMAT, exportedAt: localIso(now), data: { version, records, customHolidays } };
   return { name: `workcal-backup-${todayKey(now)}.json`, text: `${JSON.stringify(content, null, 2)}\n` };
 }
 
@@ -30,9 +31,12 @@ function readRecord(date, r) {
   if ((start === null) !== (end === null)) return null;
   if (start !== null && (timeToMinutes(start) === null || timeToMinutes(end) === null)) return null;
   if (excludeMinutes !== null && !(Number.isInteger(excludeMinutes) && excludeMinutes >= 0)) return null;
-  if (leave !== null && leave !== 'annual' && leave !== 'dday') return null;
-  if (start === null && leave === null) return null;
-  return { date, start, end, excludeMinutes, leave, updatedAt: typeof r.updatedAt === 'string' ? r.updatedAt : '' };
+  const leaveMinutes = r.leaveMinutes ?? null;
+  if (leave !== null && !Object.hasOwn(LEAVE_LABELS, leave)) return null;
+  if (leaveMinutes !== null && !(Number.isInteger(leaveMinutes) && leaveMinutes > 0 && leaveMinutes <= DAY_MINUTES && leaveMinutes % 60 === 0)) return null;
+  // 근무 시각은 하루를 통째로 쉰 날에만 없을 수 있다
+  if (start === null && !isDayOff({ leave, leaveMinutes })) return null;
+  return { date, start, end, excludeMinutes, leave, leaveMinutes, updatedAt: typeof r.updatedAt === 'string' ? r.updatedAt : '' };
 }
 
 /**
@@ -51,7 +55,8 @@ export function parseBackup(text) {
   if (file.format !== FORMAT || file.data.version !== DATA_VERSION) {
     throw new Error('다른 버전의 앱에서 만든 파일이라 읽을 수 없어요. 앱을 업데이트해 주세요');
   }
-  const { records, customHolidays, hireDate = null } = file.data;
+  // 예전 파일에 있는 입사일은 더 쓰지 않으므로 읽지 않는다
+  const { records, customHolidays } = file.data;
   if (!isObject(records) || !Array.isArray(customHolidays)) throw new Error('백업 파일의 내용이 빠져 있어요');
 
   /** @type {Record<string, any>} */
@@ -65,10 +70,9 @@ export function parseBackup(text) {
     if (!isObject(h) || !isDate(h.date) || typeof h.name !== 'string' || !h.name) throw new Error('백업 파일의 사용자 휴일이 잘못됐어요');
     return { date: h.date, name: h.name };
   });
-  if (hireDate !== null && !isDate(hireDate)) throw new Error('백업 파일의 입사일이 잘못됐어요');
   const exportedDate = String(file.exportedAt).slice(0, 10);
   return {
     exportedDate: isDate(exportedDate) ? exportedDate : null,
-    data: { version: DATA_VERSION, records: read, customHolidays: holidays, hireDate },
+    data: { version: DATA_VERSION, records: read, customHolidays: holidays },
   };
 }

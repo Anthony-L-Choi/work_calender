@@ -1,6 +1,6 @@
 // 요약 카드 토글팁: 칸을 누르면 그 값이 어떻게 나왔는지 지금 숫자로 설명하는 말풍선을 칸 아래에 띄운다.
 // 브라우저 Popover API(popover="auto")가 바깥 누르기·Esc·뒤로가기로 닫아 준다 (light dismiss)
-import { formatMinutes, formatSignedMinutes } from './date.js';
+import { formatLeave, formatMinutes, formatSignedMinutes } from './date.js';
 
 const tip = /** @type {HTMLElement} */ (document.getElementById('tip'));
 const buttons = /** @type {HTMLButtonElement[]} */ ([...document.querySelectorAll('.stat')]);
@@ -12,6 +12,7 @@ let summary = null;
 let current = null;
 
 const signed = (m) => (m === null ? '—' : formatSignedMinutes(m));
+const leaveNote = (s) => (s.leaveMinutes > 0 ? ` 필수는 연차·휴가 ${formatMinutes(s.leaveMinutes)}을 뺀 값이에요.` : '');
 
 /**
  * 칸마다 제목·본문(공식과 지금 숫자)·각주
@@ -27,31 +28,33 @@ export function tipContent(key, s) {
         body: s.currentOvertimeMinutes === null
           ? '아직 지난 근무일이 없어 계산할 값이 없어요.'
           : `어제까지 근무일마다 (근무시간 − 그날 몫)을 더한 값 = ${signed(s.currentOvertimeMinutes)}`,
-        note: '그날 몫은 보통 8:00이에요. 오늘과 연차는 넣지 않고, D-Day는 근무 0이라 그날 몫만큼 부족으로 잡혀요.',
+        note: '그날 몫은 보통 8:00이고 연차·휴가를 쓴 만큼 줄어요. D-Day는 근무 0이라 그날 몫만큼 부족으로 잡혀요.',
+      };
+    case 'today':
+      return {
+        title: '오늘까지',
+        body: s.todayOvertimeMinutes === null
+          ? '아직 지난 근무일이 없어 계산할 값이 없어요.'
+          : `어제까지 ${signed(s.currentOvertimeMinutes ?? 0)}에 오늘 (근무시간 − 그날 몫)을 더한 값 = ${signed(s.todayOvertimeMinutes)}`,
+        note: '오늘 퇴근 시각을 아직 안 넣었으면 17:00에 퇴근한다고 보고 계산해요. 오늘이 쉬는 날이면 어제까지와 같아요.',
       };
     case 'overtime':
       return {
         title: '예상',
         body: `채운 ${formatMinutes(s.filledMinutes)} − 필수 ${formatMinutes(s.requiredMinutes)} = ${signed(s.overtimeMinutes)}`,
-        note: '남은 날도 지금 기록(입력 안 한 날은 기본 8:00)대로 일한다고 보고 그 달 전체를 계산해요.',
-      };
-    case 'remaining':
-      return {
-        title: '남은 근무일',
-        body: `${s.phase === 'future' ? '이 달에' : '오늘부터 말일까지'} 일할 근무일이 ${s.remainingDays}일 ${s.phase === 'future' ? '있어요' : '남았어요'}.`,
-        note: '주말·휴일·연차·D-Day는 빼요.',
+        note: '남은 날도 지금 기록(입력 안 한 날은 기본 8:00)대로 일한다고 보고 그 달 전체를 계산해요.' + leaveNote(s),
       };
     case 'open':
       return {
         title: '미입력일',
         body: `남은 근무일 ${s.remainingDays}일 중 아직 기본값(08:00~17:00) 그대로인 날이 ${s.openDays}일이에요.`,
-        note: '달력에 점선으로 보이는 날이에요. 시각을 고쳐 저장하면 빠지고, 하루 평균은 미입력일에만 나눠요.',
+        note: '달력에 점선으로 보이는 날이에요. 시각을 고쳐 저장하면 빠지고, 하루 평균은 미입력일에만 나눠요. 남은 근무일에서 하루 연차·휴가와 D-Day는 빼요.',
       };
     case 'final':
       return {
         title: '최종 초과',
         body: `채운 ${formatMinutes(s.filledMinutes)} − 필수 ${formatMinutes(s.requiredMinutes)} = ${signed(s.overtimeMinutes)}`,
-        note: '입력하지 않은 날은 기본 8:00으로 계산해요. D-Day는 근무 0이고 필수 시간은 줄지 않아요.',
+        note: '입력하지 않은 날은 기본 8:00으로 계산해요. D-Day는 근무 0이고 필수 시간은 줄지 않아요.' + leaveNote(s),
       };
     case 'filled':
       return {
@@ -59,18 +62,19 @@ export function tipContent(key, s) {
         body: `근무일 ${s.businessDays}일의 근무시간을 모두 더하면 ${formatMinutes(s.filledMinutes)}`,
         note: '달력의 점선 칸은 입력하지 않아 기본값(08:00~17:00)으로 계산한 날이에요.',
       };
-    case 'business':
-      return {
-        title: '근무일',
-        body: `월~금 중 휴일을 뺀 날이 ${s.businessDays}일이에요.`,
-        note: '연차와 D-Day도 근무일에 들어가요.',
-      };
     case 'annual':
       return {
         title: '연차',
-        body: s.annualDays === 0 ? '이 달에는 연차가 없어요.'
-          : `연차 ${s.annualDays}일로 필수 시간이 ${formatMinutes(s.leaveMinutes)} 줄었어요.`,
-        note: '연차 하루마다 필수 시간이 8:00 줄어요.',
+        body: s.annualMinutes === 0 ? '이 달에는 연차가 없어요.'
+          : `연차 ${formatLeave(s.annualMinutes, '개')}만큼 필수 시간이 ${formatMinutes(s.annualMinutes)} 줄었어요.`,
+        note: '시간으로 쓴 연차는 8시간이 모이면 1개로 세요.',
+      };
+    case 'vacation':
+      return {
+        title: '휴가',
+        body: s.vacationMinutes === 0 ? '이 달에는 휴가가 없어요.'
+          : `휴가 ${formatLeave(s.vacationMinutes, '일')}만큼 필수 시간이 ${formatMinutes(s.vacationMinutes)} 줄었어요.`,
+        note: '연차가 아닌 휴가예요. 연차 개수에는 넣지 않아요.',
       };
     case 'entered':
       return {

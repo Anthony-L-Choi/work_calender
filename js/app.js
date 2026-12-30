@@ -2,7 +2,8 @@
 import { fiscalYear, formatMinutes, monthIndex, monthKeys, parseKey, todayKey, weekdayOf } from './date.js';
 import { BUILTIN_HOLIDAYS } from './holidays.js';
 import {
-  LEAVE_LABELS, dDayKey, dayTone, holidayMap, isBusinessDay, isDefaultRecord, monthRecords, monthSummary, recordMinutes,
+  dDayKey, dayTone, holidayMap, isBusinessDay, isDefaultRecord, leaveLabel, leaveMinutesOf, monthRecords, monthSummary, recordMinutes,
+  yearSummary,
 } from './calc.js';
 import { loadData } from './store.js';
 import { leaveSheet, openSheet, showSheetMessage } from './sheet.js';
@@ -12,7 +13,6 @@ import { initViewport, syncSize } from './viewport.js';
 import { initTips } from './tips.js';
 import { renderSummary } from './summary.js';
 import { inRange, initMonths, renderMonthHead } from './months.js';
-import { initLeave, renderLeaveLine } from './leave-view.js';
 import { initBackup } from './backup-view.js';
 import { initYear } from './year.js';
 
@@ -44,8 +44,8 @@ function render() {
   // 기록이 없는 근무일은 기본 8:00(D-Day는 D-Day)으로 채워 계산한다. 저장하지는 않는다
   const records = monthRecords(view.year, view.month, saved, holidays);
   renderMonthHead(view, now);
-  renderSummary(monthSummary({ ...view, records, holidays, today }));
-  renderLeaveLine(fiscalYear(view.year, view.month));
+  const year = yearSummary(fiscalYear(view.year, view.month), { records: saved, holidays, today }).total;
+  renderSummary(monthSummary({ ...view, records, holidays, today }), year);
   renderCalendar(view, records, holidays, today);
   syncSize();
   // 설정에서 휴일을 더해 띄운 날짜가 휴일이 되면 다시 고른다
@@ -104,12 +104,12 @@ function renderCalendar(view, records, holidays, today) {
 
     const lines = [[ 'day', String(parseKey(key).day) ]];
     if (holidayName) lines.push(['name', holidayName]);
-    if (businessDay && record?.leave) lines.push(['leave', LEAVE_LABELS[record.leave]]);
-    // 근무시간은 8h보다 많으면 파랑, 적으면 빨강
+    // 근무시간은 8h(시간연차·휴가를 썼으면 그만큼 뺀 시간)보다 많으면 파랑, 적으면 빨강
     if (businessDay && record?.start && record?.end) {
       const minutes = recordMinutes(record);
-      lines.push([`work ${dayTone(minutes)}`, formatMinutes(minutes)]);
+      lines.push([`work ${dayTone(minutes, leaveMinutesOf(record))}`, formatMinutes(minutes)]);
     }
+    if (businessDay && record?.leave) lines.push(['leave', leaveLabel(record)]);
     for (const [cls, text] of lines) {
       cell.append(Object.assign(document.createElement('span'), { className: cls, textContent: text }));
     }
@@ -181,7 +181,6 @@ if (history.state) history.replaceState(null, '');
 
 initMonths({ onMove: goMonth });
 initYear({ onMove: goMonth, currentView: () => moved ?? thisMonth() });
-initLeave({ onChange: render });
 initBackup({
   onReplace: () => {
     // 시트에 떠 있던 옛 기록을 버리고 이번 달부터 새로 그린다

@@ -1,8 +1,7 @@
-// 연간 요약: 한 연도(3월~2월) 12달의 필수·근무·초과·연차와 합계를 표로 보인다. 달을 누르면 그 달 달력으로 간다
-import { fiscalYear, formatMinutes, formatSignedMinutes, parseKey, todayKey } from './date.js';
+// 연간 요약: 한 연도(3월~2월) 12달의 필수·근무·초과·연차·휴가와 합계를 표로 보인다. 달을 누르면 그 달 달력으로 간다
+import { fiscalYear, formatLeave, formatMinutes, formatSignedMinutes, parseKey, todayKey } from './date.js';
 import { BUILTIN_HOLIDAYS } from './holidays.js';
 import { holidayMap, yearSummary } from './calc.js';
-import { annualLeave } from './leave.js';
 import { loadData } from './store.js';
 import { initDialog, openDialog } from './dialog.js';
 import { el, fiscalLabel, tone } from './months.js';
@@ -19,13 +18,16 @@ let fy = 0;
 /** @type {(target: YearMonth) => void} */
 let onMove = () => {};
 
-/** 필수·근무·초과·연차 네 칸 */
+const leaveCell = (minutes, unit) => el('td', minutes > 0 ? 'leave' : '', minutes > 0 ? formatLeave(minutes, unit, 'h') : '0');
+
+/** 필수·근무·초과·연차·휴가 다섯 칸 */
 function valueCells(s) {
   return [
     el('td', '', formatMinutes(s.requiredMinutes)),
     el('td', '', formatMinutes(s.filledMinutes)),
     el('td', tone(s.overtimeMinutes), formatSignedMinutes(s.overtimeMinutes)),
-    el('td', '', String(s.annualDays)),
+    leaveCell(s.annualMinutes, '개'),
+    leaveCell(s.vacationMinutes, '일'),
   ];
 }
 
@@ -52,7 +54,7 @@ function monthRow(s) {
 
 function render() {
   const today = todayKey();
-  const { records, customHolidays, hireDate } = loadData();
+  const { records, customHolidays } = loadData();
   const holidays = holidayMap(BUILTIN_HOLIDAYS, customHolidays);
   const { months, total } = yearSummary(fy, { records, holidays, today });
   const { year, month } = parseKey(today);
@@ -66,10 +68,9 @@ function render() {
   const none = total.months === 0;
   $('year-over').textContent = none ? '—' : formatSignedMinutes(total.overtimeMinutes);
   $('year-over').className = tone(total.overtimeMinutes);
-  // 입사일을 넣었고 그 연도에 생기는 연차가 있으면 '사용 / 발생'으로 보인다
-  const granted = hireDate ? annualLeave(hireDate, fy).total : 0;
-  $('year-leave').textContent = granted > 0 ? `${total.annualDays} / ${granted}일` : `${total.annualDays}일`;
-  $('year-count').textContent = `${total.months}개월`;
+  $('year-over-label').textContent = none ? '누적 초과' : `누적 초과 (${total.months}개월)`;
+  $('year-leave').textContent = formatLeave(total.annualMinutes, '개');
+  $('year-vacation').textContent = formatLeave(total.vacationMinutes, '일');
 
   $('year-rows').replaceChildren(...months.map(monthRow));
   const sum = el('tr', '');
@@ -86,12 +87,15 @@ function step(delta) {
 export function initYear(options) {
   onMove = options.onMove;
   // 처음엔 달력에서 보던 달의 연도를 연다
-  $('year-open').addEventListener('click', () => {
+  const open = () => {
     const view = options.currentView();
     fy = fiscalYear(view.year, view.month);
     render();
     openDialog(dialog);
-  });
+  };
+  $('year-open').addEventListener('click', open);
+  // 요약 카드의 '연차 2개 3시간'을 눌러도 연다
+  $('leave-line').addEventListener('click', open);
   prevButton.addEventListener('click', () => step(-1));
   nextButton.addEventListener('click', () => step(1));
   initDialog(dialog);

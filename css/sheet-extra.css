@@ -15,5 +15,3 @@
 .lock-note svg { fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; }
 .sheet.locked .unlock-btn { display: block; padding: 8px 12px; border-color: var(--primary); white-space: nowrap; }
 .sheet.locked .reset-btn, .sheet.locked .save-btn { display: none; }
-.sheet.locked .leave-check { cursor: default; opacity: .6; }
-.sheet.locked .leave-check input { cursor: default; }

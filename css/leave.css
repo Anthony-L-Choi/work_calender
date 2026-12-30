@@ -1,53 +1,38 @@
-/* 요약 카드 둘째 줄: 왼쪽 필수·근무일수, 오른쪽 잔여 연차 (누르면 계산 과정). 줄 높이는 늘리지 않고 누르는 영역만 넓힌다 */
-.summary-sub { display: flex; align-items: center; gap: 8px; min-height: 18px; margin: 0 0 4px; }
+/* 요약 카드 둘째 줄: 왼쪽 필수·근무일수, 오른쪽 그 연도에 쓴 연차 (누르면 연간 요약). 줄 높이는 늘리지 않고 누르는 영역만 넓힌다 */
+.summary-sub { display: flex; align-items: center; gap: 6px; min-height: 18px; margin: 0 0 4px; }
 .summary-days { flex: 1; min-width: 0; }
 .leave-line {
   flex: none; margin: -8px -6px; padding: 8px 6px; border: 0; background: none; cursor: pointer;
   color: var(--muted); font-size: 12px; line-height: 18px; white-space: nowrap;
 }
-.leave-line[hidden] { display: none; }
 .leave-line strong { color: var(--leave); }
 .leave-line svg { margin-left: 2px; vertical-align: -1px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
 
-/* 설정: 입사일과 이번 연도 연차 */
-.leave-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 14px; }
-.leave-row ~ .leave-row { margin-top: 10px; }
-.leave-row input {
-  min-width: 0; font: inherit; padding: 8px; color: var(--text);
-  border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color-scheme: light dark;
+/* 시트의 연차·휴가 버튼: 고른 것이 있으면 이름과 시간을 보라로 보인다 */
+.leave-btn {
+  display: flex; align-items: center; gap: 5px; height: 32px; padding: 0 12px; border: 1px solid var(--line); border-radius: 999px;
+  background: var(--card); color: var(--muted); font-size: 14px; white-space: nowrap; cursor: pointer;
 }
-/* 안드로이드는 빈 날짜 칸이 그냥 비어 보여, 누를 수 있다는 안내를 겹쳐 보인다. PC에서 칸에 들어가면 브라우저 글자를 보인다 */
-.hire-field { position: relative; }
-.hire-field input { min-width: 136px; }
-.hire-empty { display: none; position: absolute; left: 10px; top: 50%; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
-.hire-field.empty:not(:focus-within) input { color: transparent; }
-.hire-field.empty:not(:focus-within) .hire-empty { display: block; }
-.leave-row .rule { color: var(--muted); font-size: 13px; text-align: right; }
-.leave-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: 12px 0 10px; }
-.leave-tiles > div { display: flex; flex-direction: column; align-items: center; padding: 8px 4px; border-radius: 10px; background: var(--bg); }
-.leave-tiles span { color: var(--muted); font-size: 11px; line-height: 15px; }
-.leave-tiles strong { font-size: 18px; line-height: 24px; }
-#leave-left { color: var(--leave); }
-.panel .leave-more { width: 100%; }
-.leave-hint { margin: 10px 0 0; color: var(--muted); font-size: 12px; line-height: 1.5; word-break: keep-all; }
+.leave-btn svg { fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.leave-btn.on { border-color: var(--leave); background: var(--leave-soft); color: var(--leave); font-weight: 700; }
+.leave-btn:disabled { opacity: .6; cursor: default; }
+.sheet.locked .leave-btn svg { display: none; }
+.hint-rest, .hint-work { white-space: nowrap; }
+.hint-leave { color: var(--leave); font-size: 13px; }
+@media (max-width: 340px) {
+  .summary-days { font-size: 11px; letter-spacing: -0.05em; }
+  .sheet-hint { flex-wrap: wrap; gap: 0 8px; }
+}
 
-/* 연차 계산 과정 창 */
-.leave-box { padding: 12px; border-radius: 12px; background: var(--bg); }
-.leave-box[hidden] { display: none; }
-.leave-box h3 { margin: 0 0 8px; font-size: 14px; }
-.leave-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
-.leave-step { display: flex; gap: 10px; }
-.leave-step > div { display: flex; flex-direction: column; font-size: 14px; }
-.step-label { color: var(--muted); font-size: 12px; }
-.step-no {
-  flex: none; width: 22px; height: 22px; border-radius: 50%; background: var(--primary-soft); color: var(--text);
-  font-size: 12px; font-weight: 700; display: grid; place-items: center;
+/* 연차·휴가 고르기 창 */
+.leave-kind { margin: 0 0 8px; font-size: 14px; }
+.leave-kind small { margin-left: 4px; color: var(--muted); font-size: 12px; font-weight: 400; }
+.leave-chips { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.leave-chips.wide { grid-auto-flow: column; grid-template-columns: none; grid-auto-columns: minmax(0, 1fr); }
+.leave-chip {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 0; height: 48px; padding: 0;
+  border: 1px solid var(--line); border-radius: 10px; background: var(--bg); font-size: 15px; line-height: 18px; cursor: pointer;
 }
-.leave-year { padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; font-size: 13px; }
-.leave-year.now { border-color: var(--primary); background: var(--primary-soft); }
-.leave-year-head { display: flex; align-items: baseline; gap: 6px; white-space: pre; font-variant-numeric: tabular-nums; }
-.leave-year-head strong { font-size: 14px; }
-.leave-year-head .left { color: var(--leave); }
-.leave-year-period { flex: 1; color: var(--muted); font-size: 12px; }
-.leave-year p { margin: 4px 0 0; color: var(--muted); font-size: 12px; line-height: 1.5; word-break: keep-all; }
-.leave-line .minus, #leave-left.minus, .leave-year-head .left.minus { color: var(--red); }
+.leave-chip[hidden] { display: none; }
+.leave-chip small { color: var(--muted); font-size: 11px; line-height: 13px; }
+.leave-chip[aria-pressed="true"] { border: 2px solid var(--leave); background: var(--leave-soft); color: var(--leave); font-weight: 700; }

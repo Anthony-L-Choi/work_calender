@@ -1,9 +1,11 @@
-// 달력 아래에 늘 두는 날짜 입력 시트: 날짜 바꾸기, 기존 기록 채우기, 기본값, 지난달 잠금, 지금 시각, 검증, 저장
-import { formatMinutes, parseKey, weekdayOf, minutesToTime, normalizeTime, nowTime, timeToMinutes, todayKey } from './date.js';
-import { breakMinutes, dayTone, defaultTimes, stayMinutes, workMinutes } from './calc.js';
+// 달력 아래에 늘 두는 날짜 입력 시트: 날짜 바꾸기, 기존 기록 채우기, 연차·휴가, 기본값, 지난달 잠금, 지금 시각, 검증, 저장
+import { parseKey, weekdayOf, minutesToTime, normalizeTime, nowTime, timeToMinutes, todayKey } from './date.js';
+import { LEAVE_LABELS, defaultTimes, isDayOff, leaveMinutesOf, requiredEndMinutes } from './calc.js';
 import { getRecord, saveRecord } from './store.js';
 import { validateRecord } from './validate.js';
 import { currentText, initTimeInputs } from './time-input.js';
+import { initLeavePicker, openLeavePicker } from './leave-picker.js';
+import { renderHint } from './sheet-hint.js';
 
 const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
 
@@ -13,8 +15,7 @@ const form = /** @type {HTMLFormElement} */ ($('sheet-form'));
 const startInput = /** @type {HTMLInputElement} */ ($('in-start'));
 const endInput = /** @type {HTMLInputElement} */ ($('in-end'));
 const excludeInput = /** @type {HTMLInputElement} */ ($('in-exclude'));
-const annualInput = /** @type {HTMLInputElement} */ ($('in-annual'));
-const ddayInput = /** @type {HTMLInputElement} */ ($('in-dday'));
+const leaveButton = /** @type {HTMLButtonElement} */ ($('btn-leave'));
 const saveButton = /** @type {HTMLButtonElement} */ ($('btn-save'));
 const timeInputs = [startInput, endInput, excludeInput];
 const nowButtons = /** @type {HTMLButtonElement[]} */ ([...sheet.querySelectorAll('.now-btn')]);
@@ -30,20 +31,18 @@ let pending = /** @type {(() => void) | null} */ (null);
 let savedTimer = 0;
 /** 잠금을 푼 지난달 'YYYY-MM'. 다른 달의 날짜를 띄우면 다시 잠근다 */
 let unlockedMonth = '';
+/** 고른 연차·휴가·D-Day와 쓴 시간(분). 없으면 leave가 null @typedef {{leave: string|null, leaveMinutes: number|null}} Leave */
+const NO_LEAVE = /** @type {Leave} */ ({ leave: null, leaveMinutes: null });
+let chosen = NO_LEAVE;
 
 function readForm() {
-  return {
-    start: startInput.value,
-    end: endInput.value,
-    exclude: excludeInput.value,
-    leave: annualInput.checked ? 'annual' : ddayInput.checked ? 'dday' : null,
-  };
+  return { start: startInput.value, end: endInput.value, exclude: excludeInput.value, ...chosen };
 }
 
 /** 비교용 칸 값. 칸을 눌러 비운 동안에는 원래 값을, '930'처럼 친 값은 '09:30'으로 본다 */
 function snapshot() {
   const value = (el) => normalizeTime(currentText(el)) || currentText(el);
-  return JSON.stringify([value(startInput), value(endInput), value(excludeInput), readForm().leave]);
+  return JSON.stringify([value(startInput), value(endInput), value(excludeInput), chosen.leave, leaveMinutesOf(chosen)]);
 }
 
 function showErrors(errors) {
@@ -53,20 +52,13 @@ function showErrors(errors) {
   }
 }
 
-/** 세 칸 아래 안내: 자동으로 빠지는 휴게와 그날 근무시간. 연차·D-Day거나 시각을 읽을 수 없으면 비운다 */
+/** 세 칸 아래 안내: 자동으로 빠지는 휴게와 그날 근무시간. 하루를 쉬는 날이거나 시각을 읽을 수 없으면 비운다 */
 function updateHint() {
   const start = normalizeTime(currentText(startInput));
   const end = normalizeTime(currentText(endInput));
   const exclude = timeToMinutes(normalizeTime(currentText(excludeInput)) || '00:00');
-  const hint = $('sheet-hint');
-  hint.hidden = Boolean(readForm().leave || !start || !end || exclude === null);
-  if (hint.hidden) return;
-  const rest = breakMinutes(stayMinutes(start, end));
-  const work = workMinutes(start, end, exclude);
-  $('hint-rest').textContent = `휴게 ${formatMinutes(rest)} 자동`;
-  const workEl = $('hint-work');
-  workEl.className = `hint-work ${dayTone(work)}`;
-  workEl.replaceChildren('근무', Object.assign(document.createElement('strong'), { textContent: formatMinutes(work) }));
+  $('sheet-hint').hidden = Boolean(isDayOff(chosen) || !start || !end || exclude === null);
+  if (start && end && exclude !== null) renderHint({ start, end, excludeMinutes: exclude, ...chosen });
 }
 
 /** 저장 버튼: 고친 값이 있을 때만 켠다 (기록이 없는 날은 저장하지 않아도 기본값으로 계산한다). 다시 고치면 '저장됨'을 바로 내린다 */
@@ -81,9 +73,12 @@ function isLocked() {
   return month < todayKey().slice(0, 7) && month !== unlockedMonth;
 }
 
-/** 연차나 D-Day를 고르면 근무 시각 칸을 비우고 막는다. 잠긴 달은 모든 칸을 막는다 */
+/** 하루를 쉬면(하루 연차·휴가, D-Day) 근무 시각 칸을 비우고 막는다. 잠긴 달은 모든 칸을 막는다 */
 function syncLeave() {
-  const off = readForm().leave !== null;
+  const off = isDayOff(chosen);
+  const hours = off ? '' : ` ${leaveMinutesOf(chosen) / 60}시간`;
+  $('btn-leave-text').textContent = chosen.leave ? LEAVE_LABELS[chosen.leave] + hours : '연차·휴가';
+  leaveButton.classList.toggle('on', chosen.leave !== null);
   if (off) {
     startInput.value = '';
     endInput.value = '';
@@ -91,7 +86,7 @@ function syncLeave() {
   }
   const locked = isLocked();
   for (const input of timeInputs) input.disabled = off || locked;
-  for (const input of [annualInput, ddayInput]) input.disabled = locked;
+  leaveButton.disabled = locked;
   sheet.classList.toggle('locked', locked);
   // [지금]은 오늘 날짜에서만 보인다
   const isToday = current?.date === todayKey();
@@ -134,14 +129,11 @@ function load(date, { holidayName, isDDay = false, onChange, onShow }) {
   $('sheet-title').textContent = `${month}월 ${day}일 (${WEEKDAYS[weekdayOf(date)]})${suffix}`;
 
   const record = getRecord(date);
-  // D-Day 체크는 그 달 D-Day에만 보인다. 예전에 D-Day로 저장한 날은 풀 수 있게 보여준다
-  $('dday-check').hidden = !(isDDay || record?.leave === 'dday');
   if (record) {
     startInput.value = record.start ?? '';
     endInput.value = record.end ?? '';
     excludeInput.value = record.excludeMinutes ? minutesToTime(record.excludeMinutes) : '';
-    annualInput.checked = record.leave === 'annual';
-    ddayInput.checked = record.leave === 'dday';
+    chosen = record.leave ? { leave: record.leave, leaveMinutes: leaveMinutesOf(record) || null } : NO_LEAVE;
     syncLeave();
   } else {
     fillDefaults();
@@ -164,13 +156,12 @@ export function showSheetMessage(text) {
 }
 
 /**
- * 기본값으로 채운다: 출근 08:00, 제외 00:00, 퇴근은 하루 8시간을 채우는 시각(휴게 1h 포함 17:00). 연차 선택은 푼다.
+ * 기본값으로 채운다: 출근 08:00, 제외 00:00, 퇴근은 하루 8시간을 채우는 시각(휴게 1h 포함 17:00). 연차·휴가는 푼다.
  * 그 달 D-Day는 기본값이 D-Day다
  */
 function fillDefaults() {
-  annualInput.checked = false;
-  ddayInput.checked = current?.isDDay ?? false;
-  if (!ddayInput.checked) fillDefaultTimes();
+  chosen = current?.isDDay ? { leave: 'dday', leaveMinutes: null } : NO_LEAVE;
+  if (!chosen.leave) fillDefaultTimes();
   syncLeave();
 }
 
@@ -181,14 +172,34 @@ function fillDefaultTimes() {
   excludeInput.value = minutesToTime(times.excludeMinutes);
 }
 
-form.addEventListener('input', (event) => {
-  const target = /** @type {HTMLInputElement} */ (event.target);
-  if (target.name === 'leave') {
-    // 연차와 D-Day는 하나만 고른다. 고른 칸을 다시 눌러 풀면 세 칸을 기본값으로 채운다
-    if (target.checked) (target === annualInput ? ddayInput : annualInput).checked = false;
-    syncLeave();
-    if (!target.checked) fillDefaultTimes();
-  }
+/**
+ * 연차·휴가를 고르거나 푼다. 쉬는 날이었으면 기본 시각을 채우고, 퇴근이 자동으로 채운 시각 그대로면
+ * 쓴 시간만큼 줄인 근무시간에 맞춘다 (2시간 → 14:30). 직접 넣은 퇴근 시각은 바꾸지 않는다
+ * @param {Leave} next
+ */
+function chooseLeave(next) {
+  if (isDayOff(chosen)) fillDefaultTimes();
+  const start = timeToMinutes(normalizeTime(startInput.value));
+  const exclude = timeToMinutes(normalizeTime(excludeInput.value)) ?? 0;
+  const autoEnd = (leave) => minutesToTime(requiredEndMinutes(start ?? 0, exclude, leaveMinutesOf(leave)));
+  const isAuto = isDayOff(chosen) || endInput.value === autoEnd(chosen);
+  chosen = next;
+  syncLeave();
+  if (!isDayOff(next) && start !== null && isAuto) endInput.value = autoEnd(next);
+  showErrors({});
+  updateHint();
+  updateSaveButton();
+}
+
+initLeavePicker(chooseLeave);
+leaveButton.addEventListener('click', () => {
+  if (!current) return;
+  // D-Day는 그 달 D-Day에서만 고른다. 예전에 D-Day로 저장한 날도 다시 고를 수 있게 보인다
+  const showDDay = current.isDDay || chosen.leave === 'dday' || getRecord(current.date)?.leave === 'dday';
+  openLeavePicker({ date: current.date, showDDay, leave: chosen.leave, minutes: leaveMinutesOf(chosen) });
+});
+
+form.addEventListener('input', () => {
   updateHint();
   updateSaveButton();
 });
@@ -230,9 +241,10 @@ function save() {
     date: current.date,
     start: normalizeTime(input.start) || null,
     end: normalizeTime(input.end) || null,
-    // 연차일은 근무 시각이 없으므로 제외 시간도 null로 둔다
-    excludeMinutes: input.leave ? null : (timeToMinutes(normalizeTime(input.exclude)) ?? 0),
+    // 하루를 쉬는 날은 근무 시각이 없으므로 제외 시간도 null로 둔다
+    excludeMinutes: isDayOff(input) ? null : (timeToMinutes(normalizeTime(input.exclude)) ?? 0),
     leave: input.leave,
+    leaveMinutes: input.leaveMinutes,
   });
   loaded = snapshot();
   current.onChange();
@@ -257,19 +269,23 @@ $('btn-reset').addEventListener('click', () => {
   updateSaveButton();
 });
 
+/** 묻는 줄을 먼저 치운다. 남아 있는 채로 달을 다시 그리면 화면 높이를 그 줄만큼 길게 잰다 */
+function takePending() {
+  const next = pending;
+  pending = null;
+  $('sheet-pending').hidden = true;
+  return next;
+}
+
 // 저장하지 않은 변경 묻기: [저장]은 저장에 성공하면 하려던 일로, 실패하면 오류를 보이고 지금 날짜에 머문다
 $('pending-save').addEventListener('click', () => {
-  const next = pending;
-  if (next && save()) next();
-  else {
-    pending = null;
-    $('sheet-pending').hidden = true;
-  }
+  const next = takePending();
+  if (save()) next?.();
 });
 
 // [버리기]: 고친 값을 버리고 하려던 일을 한다
 $('pending-discard').addEventListener('click', () => {
-  const next = pending;
+  const next = takePending();
   current = null;
   next?.();
 });

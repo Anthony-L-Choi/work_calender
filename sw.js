@@ -3,7 +3,7 @@
 // DOM 타입 기준으로 검사되므로 ServiceWorkerGlobalScope 대신 any로 다룬다
 /** @type {any} */
 const sw = self;
-const CACHE = 'workcal-v55';
+const CACHE = 'workcal-v56';
 const FILES = [
   './',
   'index.html',
@@ -21,11 +21,11 @@ const FILES = [
   'js/date.js',
   'js/dialog.js',
   'js/holidays.js',
-  'js/leave.js',
-  'js/leave-view.js',
+  'js/leave-picker.js',
   'js/months.js',
   'js/settings.js',
   'js/sheet.js',
+  'js/sheet-hint.js',
   'js/store.js',
   'js/summary.js',
   'js/time-input.js',
